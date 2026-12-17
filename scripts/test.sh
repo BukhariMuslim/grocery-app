@@ -9,7 +9,9 @@ cd "$(dirname "$0")/.."
 DESTINATION="${DESTINATION:-platform=iOS Simulator,name=iPhone 17}"
 SPM_DIR="build/spm"          # resolved packages, shared by both runs (and cached in CI)
 mkdir -p build
+status=0
 
+# Run both suites even if the first fails, so one run reports everything; fail at the end.
 xcodebuild test \
   -scheme GroceryKit-Package \
   -destination "$DESTINATION" \
@@ -17,7 +19,7 @@ xcodebuild test \
   -clonedSourcePackagesDirPath "$SPM_DIR" \
   -parallel-testing-enabled YES \
   -enableCodeCoverage YES \
-  -resultBundlePath "build/PackageTests-$(date +%s).xcresult"
+  -resultBundlePath "build/PackageTests-$(date +%s).xcresult" || status=1
 
 xcodebuild test \
   -project App/GroceryApp.xcodeproj \
@@ -27,4 +29,6 @@ xcodebuild test \
   -clonedSourcePackagesDirPath "$SPM_DIR" \
   -parallel-testing-enabled YES \
   -enableCodeCoverage YES \
-  -resultBundlePath "build/AppTests-$(date +%s).xcresult"
+  -resultBundlePath "build/AppTests-$(date +%s).xcresult" || status=1
+
+exit $status

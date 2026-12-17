@@ -43,16 +43,29 @@ public struct ProductRowViewData: Equatable, Identifiable, Sendable {
 struct ProductRow: View {
     let data: ProductRowViewData
     @ScaledMetric(relativeTo: .body) private var imageSize: CGFloat = 56
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 12) {
-            ProductImage(url: data.thumbnailURL, size: imageSize)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(data.name).font(.body)
-                if let badge = data.badge { badgeView(badge) }
+        Group {
+            if typeSize.isAccessibilitySize {
+                // At accessibility sizes a row is too narrow for image, name and price side by side.
+                VStack(alignment: .leading, spacing: 8) {
+                    ProductImage(url: data.thumbnailURL, size: min(imageSize, 96))
+                    Text(data.name).font(.body)
+                    if let badge = data.badge { badgeView(badge) }
+                    PriceLabel(price: data.price, wasPrice: data.wasPrice)
+                }
+            } else {
+                HStack(spacing: 12) {
+                    ProductImage(url: data.thumbnailURL, size: imageSize)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(data.name).font(.body)
+                        if let badge = data.badge { badgeView(badge) }
+                    }
+                    Spacer()
+                    PriceLabel(price: data.price, wasPrice: data.wasPrice)
+                }
             }
-            Spacer()
-            PriceLabel(price: data.price, wasPrice: data.wasPrice)
         }
         .accessibilityElement(children: .combine)
     }
