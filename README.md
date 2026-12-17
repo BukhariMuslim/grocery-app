@@ -56,6 +56,6 @@ python3 scripts/update-strings.py
 | `Sources/Storage` | Cart file store, SwiftData order store, preferences, Keychain, cache policy |
 | `Sources/Decorators` | Caching, fallback, logging and analytics decorators |
 | `Sources/DesignSystem`, `Sources/*Feature` | Shared UI and the feature screens |
-| `App/` | The iOS app: composition root, router, deep links, app tests and UI tests |
+| `App/` | The iOS app: composition root, router, deep links, acceptance tests and screen snapshots |
 
 `docs/COURSE-MAP.md` lists which course adds which part.

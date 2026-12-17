@@ -40,17 +40,6 @@
                ReferencedContainer = "container:GroceryApp.xcodeproj">
             </BuildableReference>
          </TestableReference>
-         <TestableReference
-            skipped = "NO"
-            parallelizable = "NO">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "1D63FF904FDF5EE159AB1AA0"
-               BuildableName = "GroceryAppUITests.xctest"
-               BlueprintName = "GroceryAppUITests"
-               ReferencedContainer = "container:GroceryApp.xcodeproj">
-            </BuildableReference>
-         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

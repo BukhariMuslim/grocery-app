@@ -40,6 +40,7 @@ final class AppComposer {
     private let makeCartStore: @MainActor (CustomerID) -> CartStore
     private let makeOrderStore: @MainActor (CustomerID) -> OrderStore?
     private let locale: Locale
+    private let now: @Sendable () -> Date
 
     /// The outer edges are parameters, so acceptance tests build the real app around fakes.
     init(httpClient: HTTPClient, baseURL: URL,
@@ -47,7 +48,8 @@ final class AppComposer {
          makeOrderStore: @escaping @MainActor (CustomerID) -> OrderStore? = { _ in nil },
          tokenStore: KeychainTokenStore? = nil, tracking: DeliveryTracking? = nil,
          analytics: AnalyticsTracking = NoAnalytics(), flags: FeatureFlags = FeatureFlags(),
-         isDebug: Bool = AppComposer.buildIsDebug, locale: Locale = .current) {
+         isDebug: Bool = AppComposer.buildIsDebug, locale: Locale = .current,
+         now: @escaping @Sendable () -> Date = Date.init) {
         self.httpClient = httpClient
         self.baseURL = baseURL
         self.makeCartStore = makeCartStore
@@ -58,6 +60,7 @@ final class AppComposer {
         self.flags = flags
         self.isDebug = isDebug
         self.locale = locale
+        self.now = now
         imageLoader = ThumbnailLoader(client: httpClient)
     }
 
@@ -180,7 +183,7 @@ final class AppComposer {
         let cart = scope.cart
         return OrderHistoryModel(
             loader: RemoteOrderHistory(client: scope.authenticatedClient, baseURL: baseURL), store: scope.orderStore,
-            tracking: flags.isEnabled(.deliveryTracking) ? tracking : nil, locale: locale,
+            tracking: flags.isEnabled(.deliveryTracking) ? tracking : nil, locale: locale, now: now,
             reorder: { order in
                 let past = PastOrder(id: order.id, placedAt: order.placedAt,
                                      lines: order.lines.map { PastOrderLine(productID: $0.productID, name: $0.name, quantity: $0.quantity) })

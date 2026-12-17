@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5A1F0C3E9B7D2E4A6C8B0D1F /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 6B2E1D4F0A8C3E5B7D9C1E2A /* SnapshotTesting */; };
 		D0CBAA91C3D9B6287E36D725 /* GroceryKit in Frameworks */ = {isa = PBXBuildFile; productRef = 47DEF72BA5027E2365497D0D /* GroceryKit */; };
 		EFD21AB13F094B3FBC367372 /* FakeGroceryAPI in Frameworks */ = {isa = PBXBuildFile; productRef = 574BD89ADE899365ACC41AED /* FakeGroceryAPI */; };
 /* End PBXBuildFile section */
@@ -19,19 +20,11 @@
 			remoteGlobalIDString = 42AEFBAE01D2DFD981F7DA7D;
 			remoteInfo = GroceryApp;
 		};
-		904AA4FC8AA7F9ECBA26AC69 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = 42AEFBAE01D2DFD981F7DA7D;
-			remoteInfo = GroceryApp;
-		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		99006388588CE7D539A04F10 /* GroceryApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GroceryApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D028EF7E37C6D37A53DF606D /* GroceryAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GroceryAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		B83602937429B8A5103B1A28 /* GroceryAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GroceryAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -43,11 +36,6 @@
 		8B552370A2F831EFF2894892 /* GroceryAppTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = GroceryAppTests;
-			sourceTree = "<group>";
-		};
-		D962A8B04541CF973E81ADF0 /* GroceryAppUITests */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = GroceryAppUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -66,13 +54,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		B96DF9C40A94D2CEEADCB89A /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
+				5A1F0C3E9B7D2E4A6C8B0D1F /* SnapshotTesting in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -84,7 +66,6 @@
 			children = (
 				861C62B2F91458FD6788EC83 /* GroceryApp */,
 				8B552370A2F831EFF2894892 /* GroceryAppTests */,
-				D962A8B04541CF973E81ADF0 /* GroceryAppUITests */,
 				86024CAD1E83101D97359D73 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -94,7 +75,6 @@
 			children = (
 				99006388588CE7D539A04F10 /* GroceryApp.app */,
 				D028EF7E37C6D37A53DF606D /* GroceryAppTests.xctest */,
-				B83602937429B8A5103B1A28 /* GroceryAppUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -143,30 +123,12 @@
 				8B552370A2F831EFF2894892 /* GroceryAppTests */,
 			);
 			name = GroceryAppTests;
+			packageProductDependencies = (
+				6B2E1D4F0A8C3E5B7D9C1E2A /* SnapshotTesting */,
+			);
 			productName = GroceryAppTests;
 			productReference = D028EF7E37C6D37A53DF606D /* GroceryAppTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
-		};
-		1D63FF904FDF5EE159AB1AA0 /* GroceryAppUITests */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = C70F012420E2734E8AA134CA /* Build configuration list for PBXNativeTarget "GroceryAppUITests" */;
-			buildPhases = (
-				4377EC78B2932DA3201B46C1 /* Sources */,
-				B96DF9C40A94D2CEEADCB89A /* Frameworks */,
-				9FB06CC06A1A51CD57B02FAF /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				0A770E46B85F3DDB55778D10 /* PBXTargetDependency */,
-			);
-			fileSystemSynchronizedGroups = (
-				D962A8B04541CF973E81ADF0 /* GroceryAppUITests */,
-			);
-			name = GroceryAppUITests;
-			productName = GroceryAppUITests;
-			productReference = B83602937429B8A5103B1A28 /* GroceryAppUITests.xctest */;
-			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
 
@@ -179,9 +141,6 @@
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
 					07D1257678FE86F40C149886 = {
-						TestTargetID = 42AEFBAE01D2DFD981F7DA7D;
-					};
-					1D63FF904FDF5EE159AB1AA0 = {
 						TestTargetID = 42AEFBAE01D2DFD981F7DA7D;
 					};
 				};
@@ -198,6 +157,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				9F1BEEBC278B6D37EB496AE3 /* XCLocalSwiftPackageReference ".." */,
+				7C3F2E5A1B9D4F6C8E0D2F3B /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 86024CAD1E83101D97359D73 /* Products */;
@@ -206,7 +166,6 @@
 			targets = (
 				42AEFBAE01D2DFD981F7DA7D /* GroceryApp */,
 				07D1257678FE86F40C149886 /* GroceryAppTests */,
-				1D63FF904FDF5EE159AB1AA0 /* GroceryAppUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -220,13 +179,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		7F0C5F3B37A0EEB038547423 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		9FB06CC06A1A51CD57B02FAF /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -250,13 +202,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		4377EC78B2932DA3201B46C1 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -264,11 +209,6 @@
 			isa = PBXTargetDependency;
 			target = 42AEFBAE01D2DFD981F7DA7D /* GroceryApp */;
 			targetProxy = C06B279D25DC73C0B88EE8EA /* PBXContainerItemProxy */;
-		};
-		0A770E46B85F3DDB55778D10 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = 42AEFBAE01D2DFD981F7DA7D /* GroceryApp */;
-			targetProxy = 904AA4FC8AA7F9ECBA26AC69 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -391,32 +331,6 @@
 			};
 			name = Release;
 		};
-		52C05B579BF05CC80BA18C99 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.grocery.uitests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = GroceryApp;
-			};
-			name = Debug;
-		};
-		DEBC110C0CDE216C0A3B93DE /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.grocery.uitests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = GroceryApp;
-			};
-			name = Release;
-		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -447,15 +361,6 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		C70F012420E2734E8AA134CA /* Build configuration list for PBXNativeTarget "GroceryAppUITests" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				52C05B579BF05CC80BA18C99 /* Debug */,
-				DEBC110C0CDE216C0A3B93DE /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -465,7 +370,23 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		7C3F2E5A1B9D4F6C8E0D2F3B /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/pointfreeco/swift-snapshot-testing";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.18.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
+		6B2E1D4F0A8C3E5B7D9C1E2A /* SnapshotTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7C3F2E5A1B9D4F6C8E0D2F3B /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */;
+			productName = SnapshotTesting;
+		};
 		47DEF72BA5027E2365497D0D /* GroceryKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GroceryKit;

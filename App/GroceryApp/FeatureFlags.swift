@@ -14,7 +14,7 @@ nonisolated struct FeatureFlags: Sendable {
         self.disabled = disabled
     }
 
-    /// `-disable-flag cartRecommendations` turns a flag off for a launch (UI tests, demos).
+    /// `-disable-flag cartRecommendations` turns a flag off for a launch (demos, manual checks).
     init(arguments: [String]) {
         var disabled = Set<Flag>()
         for (index, argument) in arguments.enumerated() where argument == "-disable-flag" && index + 1 < arguments.count {
