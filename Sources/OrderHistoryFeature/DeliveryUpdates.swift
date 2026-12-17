@@ -29,7 +29,7 @@ public struct SystemNotificationPermission: NotificationPermission {
 @MainActor
 @Observable
 public final class DeliveryUpdatesModel {
-    public enum Prompt: Equatable {
+    public enum Prompt: Equatable, Sendable {
         case none          // already allowed (or provisional): nothing to show
         case askPermission // never asked: offer to turn them on
         case openSettings  // denied: only Settings can change it
