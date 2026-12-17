@@ -2,8 +2,12 @@ import Foundation
 import Testing
 import CoreModels
 import FakeGroceryAPI
+import SearchFeature
+import ProductDetailFeature
+import CartFeature
 import CheckoutFeature
-@testable import GroceryApp
+import OrderHistoryFeature
+import AppComposition
 
 /// Customer stories, run in-process through the real AppComposer. Only the outer edges are replaced:
 /// the network by FakeGroceryServer, disk by in-memory stores. Milliseconds per story, no UI.

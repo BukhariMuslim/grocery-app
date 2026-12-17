@@ -5,15 +5,17 @@ import CoreModels
 /// The current tab and each tab's navigation path. The root owns it; screens get closures, never the router.
 @MainActor
 @Observable
-final class Router {
-    enum Tab: Hashable { case shop, orders, cart }
+public final class Router {
+    public init() {}
 
-    var tab: Tab = .shop
-    var shopPath: [Route] = []
-    var ordersPath: [Route] = []
-    var cartPath: [Route] = []
+    public enum Tab: Hashable { case shop, orders, cart }
 
-    func show(_ route: Route) {
+    public var tab: Tab = .shop
+    public var shopPath: [Route] = []
+    public var ordersPath: [Route] = []
+    public var cartPath: [Route] = []
+
+    public func show(_ route: Route) {
         switch route {
         case .product:
             tab = .shop
@@ -34,18 +36,18 @@ final class Router {
     }
 
     /// After an order, back must not return to checkout: the stack becomes just the confirmation.
-    func orderPlaced(_ id: OrderID) {
+    public func orderPlaced(_ id: OrderID) {
         tab = .cart
         cartPath = [.orderConfirmation(id)]
     }
 
-    func continueShopping() {
+    public func continueShopping() {
         cartPath = []
         tab = .shop
     }
 
     /// Opens a deep link. Unknown links are ignored and the app stays where it is.
-    func open(_ url: URL) {
+    public func open(_ url: URL) {
         guard let route = Route(url: url) else { return }
         if case .product = route {
             tab = .shop
@@ -55,7 +57,7 @@ final class Router {
         }
     }
 
-    func reset() {
+    public func reset() {
         tab = .shop
         shopPath = []
         ordersPath = []

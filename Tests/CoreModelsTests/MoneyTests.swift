@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import CoreModels
+import CoreModels
 
 @Suite("Money")
 struct MoneyTests {

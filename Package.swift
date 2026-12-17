@@ -10,7 +10,8 @@ let package = Package(
     products: [
         .library(name: "GroceryKit", targets: ["CoreModels", "Checkout", "HTTP", "GroceryAPI", "Storage", "DesignSystem",
                                                     "SearchFeature", "ProductDetailFeature", "CartFeature",
-                                                    "CheckoutFeature", "OrderHistoryFeature", "Decorators"]),
+                                                    "CheckoutFeature", "OrderHistoryFeature", "Decorators",
+                                                    "AppComposition"]),
         .library(name: "FakeGroceryAPI", targets: ["FakeGroceryAPI"]),
     ],
     dependencies: [
@@ -40,6 +41,16 @@ let package = Package(
 
         // Composition and Design Patterns
         .target(name: "Decorators", dependencies: ["CoreModels", "Checkout"]),
+        // The composition root: the only module that knows every other one. The app target just starts it.
+        // Main-actor by default, like an app target.
+        .target(name: "AppComposition", dependencies: [
+            "CoreModels", "Checkout", "HTTP", "GroceryAPI", "FakeGroceryAPI", "Storage", "Decorators", "DesignSystem",
+            "SearchFeature", "ProductDetailFeature", "CartFeature", "CheckoutFeature", "OrderHistoryFeature",
+        ], resources: [.process("Resources")], swiftSettings: [
+            .defaultIsolation(MainActor.self),
+            .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+            .enableUpcomingFeature("InferIsolatedConformances"),
+        ]),
 
         .testTarget(name: "CoreModelsTests", dependencies: ["CoreModels"]),
         .testTarget(name: "CheckoutTests", dependencies: ["Checkout"]),
@@ -52,6 +63,11 @@ let package = Package(
         // Testing in Swift
         .testTarget(name: "SnapshotTests", dependencies: [
             "SearchFeature", "CartFeature",
+            .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
+        ], exclude: ["__Snapshots__"]),
+        .testTarget(name: "AppCompositionTests", dependencies: [
+            "AppComposition", "CoreModels", "Decorators", "FakeGroceryAPI",
+            "SearchFeature", "ProductDetailFeature", "CartFeature", "CheckoutFeature", "OrderHistoryFeature",
             .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
         ], exclude: ["__Snapshots__"]),
     ],

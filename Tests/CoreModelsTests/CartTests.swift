@@ -1,5 +1,5 @@
 import Testing
-@testable import CoreModels
+import CoreModels
 
 @Suite("Cart")
 struct CartTests {

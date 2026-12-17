@@ -3,7 +3,7 @@ import Testing
 import CoreModels
 import Checkout
 import Storage
-@testable import Decorators
+import Decorators
 
 private let milk = Product(id: "milk", name: "Whole Milk 1L", price: Money(1.19), stock: 10)
 

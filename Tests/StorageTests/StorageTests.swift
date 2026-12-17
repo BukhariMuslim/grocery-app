@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import CoreModels
-@testable import Storage
+import Storage
 
 func uniqueTemporaryDirectory() throws -> URL {
     let url = URL.temporaryDirectory.appending(path: "StorageTests-\(UUID().uuidString)")

@@ -2,12 +2,12 @@ import Foundation
 import Testing
 import CoreModels
 import Checkout
-@testable import DesignSystem
-@testable import SearchFeature
-@testable import ProductDetailFeature
-@testable import CartFeature
-@testable import CheckoutFeature
-@testable import OrderHistoryFeature
+import DesignSystem
+import SearchFeature
+import ProductDetailFeature
+import CartFeature
+import CheckoutFeature
+import OrderHistoryFeature
 
 private let ireland = Locale(identifier: "en_IE")
 

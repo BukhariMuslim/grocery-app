@@ -2,8 +2,8 @@
 import SwiftUI
 import Testing
 import SnapshotTesting
-@testable import SearchFeature
-@testable import CartFeature
+import SearchFeature
+import CartFeature
 
 /// Snapshot tests render one view state at a time, with a fixed model, on a fixed device size.
 /// Record references on one simulator and OS version, and run on the same in CI.

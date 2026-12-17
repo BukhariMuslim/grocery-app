@@ -3,7 +3,7 @@ import Testing
 import CoreModels
 import Checkout
 import HTTP
-@testable import GroceryAPI
+import GroceryAPI
 import FakeGroceryAPI
 
 /// The app's real loaders against the fake server: proves both sides agree on the JSON.

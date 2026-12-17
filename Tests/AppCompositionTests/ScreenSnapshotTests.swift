@@ -1,3 +1,4 @@
+#if canImport(UIKit)
 import SwiftUI
 import Testing
 import SnapshotTesting
@@ -8,7 +9,7 @@ import ProductDetailFeature
 import CartFeature
 import CheckoutFeature
 import OrderHistoryFeature
-@testable import GroceryApp
+import AppComposition
 
 /// Whole screens, built by the real AppComposer against the fake server, each in a loaded state.
 /// They replace UI tests for "does this screen look right": no app launch, a few seconds for all of them.
@@ -84,3 +85,4 @@ struct ScreenSnapshotTests {
         assertScreen(OrderHistoryView(model: history))
     }
 }
+#endif

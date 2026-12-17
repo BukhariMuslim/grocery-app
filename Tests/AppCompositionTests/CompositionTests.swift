@@ -3,7 +3,8 @@ import Testing
 import CoreModels
 import Decorators
 import FakeGroceryAPI
-@testable import GroceryApp
+import CheckoutFeature
+import AppComposition
 
 @MainActor
 @Suite("Composition root")

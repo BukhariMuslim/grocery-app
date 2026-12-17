@@ -34,7 +34,7 @@ jobs:
       - name: Package tests on macOS (fast compile and logic check)
         run: swift test --parallel
 
-      - name: Package and app tests on the iOS simulator
+      - name: All tests on the iOS simulator, then build the app
         run: scripts/test.sh
 
       - name: Keep test results
@@ -54,6 +54,6 @@ jobs:
           name: snapshot-references
           path: |
             Tests/SnapshotTests/__Snapshots__
-            App/GroceryAppTests/__Snapshots__
+            Tests/AppCompositionTests/__Snapshots__
           if-no-files-found: ignore
           retention-days: 14

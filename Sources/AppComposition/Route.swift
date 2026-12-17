@@ -2,7 +2,7 @@ import Foundation
 import CoreModels
 
 /// Everywhere the app can go, as values. Views ask for a route; the router changes the path.
-nonisolated enum Route: Hashable, Sendable {
+public nonisolated enum Route: Hashable, Sendable {
     case product(ProductID)
     case cart
     case checkout
@@ -13,7 +13,7 @@ nonisolated enum Route: Hashable, Sendable {
 nonisolated extension Route {
     /// Deep links, push notifications and universal links all come through here.
     /// `grocery://product/42`, `https://example.com/product/42`, `grocery://cart`, `https://example.com/orders/A-1001`.
-    init?(url: URL) {
+    public init?(url: URL) {
         let parts = url.pathComponents.filter { $0 != "/" }
         let segments: [String]
         switch url.scheme {

@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import CoreModels
-@testable import Checkout
+import Checkout
 
 @Suite("Delivery slot policy")
 struct DeliverySlotPolicyTests {

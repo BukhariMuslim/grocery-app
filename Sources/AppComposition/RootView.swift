@@ -7,10 +7,15 @@ import CartFeature
 import CheckoutFeature
 import OrderHistoryFeature
 
-struct RootView: View {
+/// The whole app: sign-in, then the tabs. The app target only creates this with `AppComposer.live()`.
+public struct RootView: View {
     let composer: AppComposer
 
-    var body: some View {
+    public init(composer: AppComposer) {
+        self.composer = composer
+    }
+
+    public var body: some View {
         Group {
             if let scope = composer.userScope {
                 SignedInView(composer: composer, router: composer.router, scope: scope)
@@ -37,26 +42,26 @@ private struct SignedInView: View {
                 }
                 .navigationDestination(for: Route.self) { destination($0) }
             }
-            .tabItem { Label("Shop", systemImage: "basket") }
+            .tabItem { Label(String(localized: "Shop", bundle: .module), systemImage: "basket") }
             .tag(Router.Tab.shop)
 
             NavigationStack(path: $router.ordersPath) {
                 OrdersScreen(composer: composer)
                     .toolbar {
                         Button { showingAccount = true } label: { Image(systemName: "person.crop.circle") }
-                            .accessibilityLabel(Text("Account"))
+                            .accessibilityLabel(Text("Account", bundle: .module))
                             .accessibilityIdentifier("account.open")
                     }
                     .navigationDestination(for: Route.self) { destination($0) }
             }
-            .tabItem { Label("Orders", systemImage: "list.bullet.rectangle") }
+            .tabItem { Label(String(localized: "Orders", bundle: .module), systemImage: "list.bullet.rectangle") }
             .tag(Router.Tab.orders)
 
             NavigationStack(path: $router.cartPath) {
                 CartView(model: scope.cart, checkout: { router.show(.checkout) })
                     .navigationDestination(for: Route.self) { destination($0) }
             }
-            .tabItem { Label("Cart", systemImage: "cart") }
+            .tabItem { Label(String(localized: "Cart", bundle: .module), systemImage: "cart") }
             .badge(scope.cart.itemCount)
             .tag(Router.Tab.cart)
         }
@@ -114,11 +119,11 @@ private struct OrderConfirmationView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("Order placed", systemImage: "checkmark.circle")
+            Label(String(localized: "Order placed", bundle: .module), systemImage: "checkmark.circle")
         } description: {
-            Text("Order \(orderID.rawValue) is on its way to being picked.")
+            Text("Order \(orderID.rawValue) is on its way to being picked.", bundle: .module)
         } actions: {
-            Button("Continue shopping", action: continueShopping)
+            Button(String(localized: "Continue shopping", bundle: .module), action: continueShopping)
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("order.continueShopping")
         }
@@ -133,10 +138,10 @@ private struct SignInView: View {
         VStack(spacing: 24) {
             Spacer()
             Image(systemName: "basket.fill").font(.system(size: 64)).foregroundStyle(.tint)
-            Text("Fresh groceries, delivered.").font(.title2.bold()).multilineTextAlignment(.center)
+            Text("Fresh groceries, delivered.", bundle: .module).font(.title2.bold()).multilineTextAlignment(.center)
             Spacer()
             Button(action: signIn) {
-                Text("Sign in as demo customer").frame(maxWidth: .infinity)
+                Text("Sign in as demo customer", bundle: .module).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
@@ -154,12 +159,12 @@ private struct AccountView: View {
     var body: some View {
         NavigationStack {
             List {
-                Text("Signed in as \(name)")
-                Button("Sign out", role: .destructive, action: signOut)
+                Text("Signed in as \(name)", bundle: .module)
+                Button(String(localized: "Sign out", bundle: .module), role: .destructive, action: signOut)
                     .accessibilityIdentifier("account.signOut")
             }
-            .navigationTitle(Text("Account"))
-            .toolbar { Button("Done") { dismiss() } }
+            .navigationTitle(Text("Account", bundle: .module))
+            .toolbar { Button(String(localized: "Done", bundle: .module)) { dismiss() } }
         }
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HTTP
+import HTTP
 
 @Suite("URLSessionHTTPClient", .serialized)
 struct URLSessionHTTPClientTests {

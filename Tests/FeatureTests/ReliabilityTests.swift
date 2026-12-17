@@ -2,9 +2,9 @@ import Foundation
 import Testing
 import UserNotifications
 import CoreModels
-@testable import SearchFeature
-@testable import CartFeature
-@testable import OrderHistoryFeature
+import SearchFeature
+import CartFeature
+import OrderHistoryFeature
 
 @MainActor
 @Suite("Memory leaks")
