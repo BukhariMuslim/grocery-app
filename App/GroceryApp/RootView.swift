@@ -97,7 +97,7 @@ private struct OrdersScreen: View {
 
     var body: some View {
         Group {
-            if let model { OrderHistoryView(model: model, deliveryUpdates: deliveryUpdates) }
+            if let model { OrderHistoryView(model: model, deliveryUpdates: deliveryUpdates) } else { ProgressView() }
         }
         .onAppear {
             if model == nil {
