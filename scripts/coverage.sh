@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-RESULT=$(ls -td build/Tests-*.xcresult 2>/dev/null | head -1)
+RESULT=$(ls -td build/PackageTests-*.xcresult 2>/dev/null | head -1)
 if [ -z "$RESULT" ]; then
   echo "No test results yet: run scripts/test.sh first." >&2
   exit 1
