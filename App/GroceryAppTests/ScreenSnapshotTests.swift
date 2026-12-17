@@ -19,7 +19,7 @@ import OrderHistoryFeature
 @MainActor
 @Suite("Screen snapshots", .snapshots(record: .missing))
 struct ScreenSnapshotTests {
-    nonisolated private static let now = Date(timeIntervalSince1970: 1_796_126_400)   // 1 Dec 2026, 12:00 UTC
+    nonisolated private static let now = Date(timeIntervalSince1970: 1_797_336_000)   // 15 Dec 2026, 12:00 UTC, after the newest fixture order
 
     private func makeComposer() -> AppComposer {
         let server = FakeGroceryServer(latency: .zero, now: { Self.now })
