@@ -7,12 +7,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 DESTINATION="${DESTINATION:-platform=iOS Simulator,name=iPhone 17}"
+SPM_DIR="build/spm"          # resolved packages, shared by both runs (and cached in CI)
 mkdir -p build
 
 xcodebuild test \
   -scheme GroceryKit-Package \
   -destination "$DESTINATION" \
   -derivedDataPath build/dd \
+  -clonedSourcePackagesDirPath "$SPM_DIR" \
   -parallel-testing-enabled YES \
   -enableCodeCoverage YES \
   -resultBundlePath "build/PackageTests-$(date +%s).xcresult"
@@ -22,6 +24,7 @@ xcodebuild test \
   -scheme GroceryApp \
   -destination "$DESTINATION" \
   -derivedDataPath build/app \
+  -clonedSourcePackagesDirPath "$SPM_DIR" \
   -parallel-testing-enabled YES \
   -enableCodeCoverage YES \
   -resultBundlePath "build/AppTests-$(date +%s).xcresult"
