@@ -122,7 +122,6 @@ private struct OrderConfirmationView: View {
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("order.continueShopping")
         }
-        .accessibilityIdentifier("order.confirmation")
         .navigationBarBackButtonHidden()
     }
 }
