@@ -7,7 +7,7 @@ let package = Package(
     name: "GroceryKit",
     platforms: [.iOS(.v18), .macOS(.v15)],
     products: [
-        .library(name: "GroceryKit", targets: ["CoreModels", "Checkout", "HTTP", "GroceryAPI"]),
+        .library(name: "GroceryKit", targets: ["CoreModels", "Checkout", "HTTP", "GroceryAPI", "Storage"]),
         .library(name: "FakeGroceryAPI", targets: ["FakeGroceryAPI"]),
     ],
     targets: [
@@ -20,10 +20,14 @@ let package = Package(
         .target(name: "GroceryAPI", dependencies: ["CoreModels", "Checkout", "HTTP"]),
         .target(name: "FakeGroceryAPI", dependencies: ["CoreModels", "HTTP"], resources: [.process("Fixtures")]),
 
+        // Persistence
+        .target(name: "Storage", dependencies: ["CoreModels"]),
+
         .testTarget(name: "CoreModelsTests", dependencies: ["CoreModels"]),
         .testTarget(name: "CheckoutTests", dependencies: ["Checkout"]),
         .testTarget(name: "HTTPTests", dependencies: ["HTTP"]),
         .testTarget(name: "GroceryAPITests", dependencies: ["GroceryAPI", "FakeGroceryAPI", "HTTP"]),
+        .testTarget(name: "StorageTests", dependencies: ["Storage"]),
     ],
     swiftLanguageModes: [.v6]
 )

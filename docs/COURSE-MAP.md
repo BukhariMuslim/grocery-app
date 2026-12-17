@@ -8,7 +8,7 @@ course.
 |---|---|---|---|
 | 1 | System Design | `CoreModels` (Money, IDs, Product, Cart, Order, DeliverySlot), `Checkout` (delivery options, payments boundary, PlaceOrderUseCase, DiscountPolicy, ReorderService) | built |
 | 2 | Networking | `HTTP` (client, endpoints, auth and retry decorators), `GroceryAPI` (endpoints, DTOs, remote loaders), `FakeGroceryAPI` (offline server for the app and tests) | built |
-| 3 | Persistence | `Storage` (cart file store, order store, preferences, token store, cache policy) | planned |
+| 3 | Persistence | `Storage`: `FileCartStore` (versioned, migrates v1), `SwiftDataOrderStore`, `Preferences`, `KeychainTokenStore`, `CataloguePolicy`, `FileCatalogueStore`; ports `CartStore`, `OrderStore`, `CatalogueStore` in `CoreModels` | built |
 | 4 | UI and Presentation | feature modules, `DesignSystem`, the iOS app target | planned |
 | 5 | Testing in Swift | test suites across modules, acceptance and UI tests | planned |
 | 6 | Composition and Design Patterns | `AppComposer`, router, deep links, decorators | planned |
