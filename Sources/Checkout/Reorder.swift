@@ -37,6 +37,12 @@ public struct ReorderResult: Equatable, Sendable {
     public let skipped: [String]
     /// Names of items added at less than the ordered quantity (stock or the per-product limit).
     public let reduced: [String]
+
+    public init(cart: Cart, skipped: [String], reduced: [String]) {
+        self.cart = cart
+        self.skipped = skipped
+        self.reduced = reduced
+    }
 }
 
 /// "Reorder a past order": adds every in-stock item to the cart at today's prices.

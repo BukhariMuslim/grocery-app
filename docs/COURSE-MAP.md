@@ -9,7 +9,7 @@ course.
 | 1 | System Design | `CoreModels` (Money, IDs, Product, Cart, Order, DeliverySlot), `Checkout` (delivery options, payments boundary, PlaceOrderUseCase, DiscountPolicy, ReorderService) | built |
 | 2 | Networking | `HTTP` (client, endpoints, auth and retry decorators), `GroceryAPI` (endpoints, DTOs, remote loaders), `FakeGroceryAPI` (offline server for the app and tests) | built |
 | 3 | Persistence | `Storage`: `FileCartStore` (versioned, migrates v1), `SwiftDataOrderStore`, `Preferences`, `KeychainTokenStore`, `CataloguePolicy`, `FileCatalogueStore`; ports `CartStore`, `OrderStore`, `CatalogueStore` in `CoreModels` | built |
-| 4 | UI and Presentation | feature modules, `DesignSystem`, the iOS app target | planned |
+| 4 | UI and Presentation | `DesignSystem`, feature modules (`SearchFeature`, `ProductDetailFeature`, `CartFeature`, `CheckoutFeature`, `OrderHistoryFeature`) with English and Dutch String Catalogs, and the iOS app in `App/` (a first, small `AppComposer`) | built |
 | 5 | Testing in Swift | test suites across modules, acceptance and UI tests | planned |
 | 6 | Composition and Design Patterns | `AppComposer`, router, deep links, decorators | planned |
 | 7 | Swift Concurrency and Memory | Swift 6 isolation pass, image cache actor, leak and race checks | planned |
@@ -26,6 +26,18 @@ course.
 - `HTTPClient.data(for:) async throws -> (Data, HTTPURLResponse)`; base URL `https://api.example.com`, served by `FakeGroceryServer` in development and tests.
 
 ## Running it
+
+The app: open `App/GroceryApp.xcodeproj`, pick the GroceryApp scheme and an iPhone simulator, Run. In Debug it talks to
+`FakeGroceryServer`, so no backend is needed. Launch arguments: `-scenario offline|slow|serverError`, `-reset-state`.
+
+After changing any user-facing string, update the String Catalogs:
+
+```bash
+xcodebuild build -scheme GroceryKit -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd
+python3 scripts/update-strings.py
+```
+
+The package:
 
 ```bash
 swift test                                    # macOS, fast
