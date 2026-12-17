@@ -1,0 +1,31 @@
+# Course map
+
+Each recommended course adds part of this app. Following the courses in order, a learner ends with the same code
+as this repository. The `checkpoint/<n>-<course>` tags (added as each course is aligned) mark the state after each
+course.
+
+| # | Course | Adds | Status |
+|---|---|---|---|
+| 1 | System Design | `CoreModels` (Money, IDs, Product, Cart, Order, DeliverySlot), `Checkout` (delivery options, payments boundary, PlaceOrderUseCase, DiscountPolicy, ReorderService) | built |
+| 2 | Networking | `HTTP`, `CatalogueAPI`, `FakeGroceryAPI` | next |
+| 3 | Persistence | `Storage` (cart file store, order store, preferences, token store, cache policy) | planned |
+| 4 | UI and Presentation | feature modules, `DesignSystem`, the iOS app target | planned |
+| 5 | Testing in Swift | test suites across modules, acceptance and UI tests | planned |
+| 6 | Composition and Design Patterns | `AppComposer`, router, deep links, decorators | planned |
+| 7 | Swift Concurrency and Memory | Swift 6 isolation pass, image cache actor, leak and race checks | planned |
+| 8 | Shipping iOS Apps | xcconfig files, CI scripts and workflows, logging, MetricKit | planned |
+
+## Shared model (every course uses these exact types)
+
+- `Money(amount:currency:)` stores a `Decimal`. Shorthands: `Money(4.99)` (euros) and `Money(minorUnits: 499, currency: .eur)`. `Money.zero` adds to any currency.
+- `ProductID`, `OrderID`, `CustomerID`, `DeliverySlotID`: `ProductID(rawValue: "milk")` or a string literal, `"milk"`.
+- `Product(id:name:price:wasPrice:stock:imageURL:)`, `isInStock`.
+- `Cart`: lines change only through `add(_:quantity:)`, `setQuantity(_:of:)`, `remove(_:)`; 20 per product at most.
+- `OrderSubmitting.submit(_ cart: Cart, slot: DeliverySlotID) async throws -> Order`.
+
+## Running it
+
+```bash
+swift test                                    # macOS, fast
+xcodebuild test -scheme GroceryKit -destination 'platform=iOS Simulator,name=iPhone 17'
+```
