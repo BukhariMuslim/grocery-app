@@ -1,0 +1,129 @@
+import Foundation
+import Testing
+import CoreModels
+import Decorators
+import FakeGroceryAPI
+@testable import GroceryApp
+
+@MainActor
+@Suite("Composition root")
+struct CompositionRootTests {
+    private func makeComposer(isDebug: Bool = true) -> AppComposer {
+        AppComposer(httpClient: FakeGroceryServer(latency: .zero), baseURL: FakeGroceryServer.baseURL, isDebug: isDebug)
+    }
+
+    @Test("Debug builds log product loads; release builds don't")
+    func loggingOnlyInDebug() {
+        #expect(makeComposer(isDebug: true).makeProductLoader() is LoggingProductLoader)
+        #expect(!(makeComposer(isDebug: false).makeProductLoader() is LoggingProductLoader))
+    }
+
+    @Test("Customer screens need a signed-in customer")
+    func needsUser() {
+        let sut = makeComposer()
+        #expect(sut.makeCheckoutModel() == nil)
+        sut.signIn(.demo)
+        #expect(sut.makeCheckoutModel() != nil)
+    }
+
+    @Test("Signing out releases the customer's cart and resets navigation")
+    func signOutReleasesScope() throws {
+        let sut = makeComposer()
+        sut.signIn(.demo)
+        weak var weakCart = sut.cart
+        sut.router.show(.checkout)
+
+        sut.signOut()
+
+        #expect(sut.userScope == nil)
+        #expect(weakCart == nil, "The cart should be released with the customer's scope.")
+        #expect(sut.router.cartPath.isEmpty && sut.router.tab == .shop)
+    }
+
+    @Test("Each checkout gets a new session")
+    func checkoutPerFlow() throws {
+        let sut = makeComposer()
+        sut.signIn(.demo)
+        let first = try #require(sut.makeCheckoutModel())
+        let second = try #require(sut.makeCheckoutModel())
+        first.payment.select(.payOnDelivery)
+        #expect(second.payment.selected == nil)
+    }
+}
+
+@MainActor
+@Suite("Router")
+struct RouterTests {
+    @Test("After placing an order, back doesn't return to checkout")
+    func orderPlacedResetsStack() {
+        let router = Router()
+        router.show(.checkout)
+        router.orderPlaced("A-1001")
+        #expect(router.cartPath == [.orderConfirmation("A-1001")])
+        #expect(router.tab == .cart)
+    }
+
+    @Test("Continue shopping leaves the confirmation and goes to the shop")
+    func continueShopping() {
+        let router = Router()
+        router.orderPlaced("A-1001")
+        router.continueShopping()
+        #expect(router.cartPath.isEmpty)
+        #expect(router.tab == .shop)
+    }
+
+    @Test("A product link replaces whatever was open in the shop")
+    func productLink() {
+        let router = Router()
+        router.show(.product("milk"))
+        router.open(URL(string: "grocery://product/eggs")!)
+        #expect(router.shopPath == [.product("eggs")])
+    }
+
+    @Test("Unknown links are ignored")
+    func unknownLink() {
+        let router = Router()
+        router.show(.product("milk"))
+        router.open(URL(string: "grocery://admin")!)
+        #expect(router.shopPath == [.product("milk")])
+    }
+}
+
+@Suite("Deep links")
+struct DeepLinkTests {
+    @MainActor
+    @Test("Links map to routes", arguments: [
+        ("grocery://product/42", Route.product("42")),
+        ("https://example.com/product/42", Route.product("42")),
+        ("grocery://cart", Route.cart),
+        ("grocery://orders", Route.orders),
+        ("https://example.com/orders/A-1001", Route.orderConfirmation("A-1001")),
+    ])
+    func mapsURL(url: String, expected: Route) {
+        #expect(Route(url: URL(string: url)!) == expected)
+    }
+
+    @MainActor
+    @Test("Malformed or foreign links map to nothing", arguments: [
+        "grocery://admin", "https://example.com/product", "grocery://product/42/extra", "https://elsewhere.com/product/42",
+    ])
+    func ignores(url: String) {
+        #expect(Route(url: URL(string: url)!) == nil)
+    }
+}
+
+@Suite("Delivery tracking adapter")
+struct TrackingAdapterTests {
+    @Test("Maps the client's state code for a known order")
+    func known() async throws {
+        let server = FakeGroceryServer(latency: .zero)
+        let sut = LegacyDeliveryTrackingAdapter(client: LegacyTrackingClient(server: server))
+        #expect(try await sut.status(of: "A-0998") == .delivered)    // placed weeks ago
+    }
+
+    @Test("Resumes with an error when the client calls back with neither value nor error")
+    func unknown() async {
+        let sut = LegacyDeliveryTrackingAdapter(client: LegacyTrackingClient(server: FakeGroceryServer(latency: .zero)))
+        await #expect(throws: TrackingError.unknown) { try await sut.status(of: "A-9999") }
+    }
+}

@@ -9,7 +9,7 @@ final class CheckoutJourneyUITests: XCTestCase {
 
     private func launch(_ arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-reset-state", "-AppleLanguages", "(en)", "-AppleLocale", "en_IE"] + arguments
+        app.launchArguments = ["-reset-state", "-signed-in", "-AppleLanguages", "(en)", "-AppleLocale", "en_IE"] + arguments
         app.launch()
         return app
     }
@@ -30,8 +30,23 @@ final class CheckoutJourneyUITests: XCTestCase {
         app.buttons["payment.payOnDelivery"].tap()
         app.buttons["checkout.placeOrder"].tap()
 
-        XCTAssertTrue(app.otherElements["order.confirmation"].waitForExistence(timeout: 5)
-                      || app.staticTexts["Order placed"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Order placed"].waitForExistence(timeout: 5))
+        app.buttons["order.continueShopping"].tap()
+        XCTAssertTrue(app.buttons["product.milk"].waitForExistence(timeout: 5))
+    }
+
+    func testDeepLinkOpensTheProduct() {
+        let app = launch()
+        app.open(URL(string: "grocery://product/eggs")!)
+        XCTAssertTrue(app.buttons["product.addToCart"].waitForExistence(timeout: 5))
+    }
+
+    func testSignOutReturnsToSignIn() {
+        let app = launch()
+        app.tabBars.buttons["Orders"].tap()
+        app.buttons["account.open"].tap()
+        app.buttons["account.signOut"].tap()
+        XCTAssertTrue(app.buttons["signIn.demo"].waitForExistence(timeout: 5))
     }
 
     func testOfflineShowsAMessageNotAnError() {

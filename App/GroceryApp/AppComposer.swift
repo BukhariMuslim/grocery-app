@@ -1,9 +1,11 @@
 import Foundation
+import Observation
 import CoreModels
 import Checkout
 import HTTP
 import GroceryAPI
 import Storage
+import Decorators
 import DesignSystem
 import SearchFeature
 import ProductDetailFeature
@@ -14,87 +16,171 @@ import OrderHistoryFeature
 import FakeGroceryAPI
 #endif
 
-/// Builds the app's objects. The only place that knows the concrete types.
+/// Builds the app's objects and decides how long each one lives. The only place that knows the concrete types.
+///
+/// - App-wide: the HTTP client, image loader, product cache, analytics, router.
+/// - Per signed-in customer: `UserScope` (cart, order store, authenticated client), released at sign-out.
+/// - Per flow: a new `CheckoutSession` for each checkout.
+/// - Per use: screen models, built by the `make…` methods.
 @MainActor
+@Observable
 final class AppComposer {
     let baseURL: URL
     let httpClient: HTTPClient
     let imageLoader: ImageLoading
-    let cart: CartModel
-    private let orderStore: OrderStore?
+    let router = Router()
+    private(set) var userScope: UserScope?
+
+    private let productCache = InMemoryProductCache()
+    private let analytics: AnalyticsTracking
+    private let tracking: DeliveryTracking?
+    private let flags: FeatureFlags
+    private let isDebug: Bool
+    private let tokenStore: KeychainTokenStore?
+    private let makeCartStore: @MainActor (CustomerID) -> CartStore
+    private let makeOrderStore: @MainActor (CustomerID) -> OrderStore?
     private let locale: Locale
 
-    /// Takes its outer edges (network, disk) as parameters, so acceptance tests can build the real app
-    /// around the fake server and in-memory stores.
-    init(httpClient: HTTPClient, baseURL: URL, cartStore: CartStore, orderStore: OrderStore?, locale: Locale = .current) {
+    /// The outer edges are parameters, so acceptance tests build the real app around fakes.
+    init(httpClient: HTTPClient, baseURL: URL,
+         makeCartStore: @escaping @MainActor (CustomerID) -> CartStore = { _ in InMemoryCartStore() },
+         makeOrderStore: @escaping @MainActor (CustomerID) -> OrderStore? = { _ in nil },
+         tokenStore: KeychainTokenStore? = nil, tracking: DeliveryTracking? = nil,
+         analytics: AnalyticsTracking = NoAnalytics(), flags: FeatureFlags = FeatureFlags(),
+         isDebug: Bool = AppComposer.buildIsDebug, locale: Locale = .current) {
         self.httpClient = httpClient
         self.baseURL = baseURL
-        self.orderStore = orderStore
+        self.makeCartStore = makeCartStore
+        self.makeOrderStore = makeOrderStore
+        self.tokenStore = tokenStore
+        self.tracking = tracking
+        self.analytics = analytics
+        self.flags = flags
+        self.isDebug = isDebug
         self.locale = locale
         imageLoader = ThumbnailLoader(client: httpClient)
-        cart = CartModel(store: cartStore, locale: locale)
     }
 
-    /// The app as it runs: the fake server in Debug, launch arguments for tests (`-scenario`, `-reset-state`).
+    /// The app as it runs. Debug talks to the fake server; launch arguments: `-scenario`, `-reset-state`,
+    /// `-signed-in`, `-disable-flag <flag>`.
     static func live(arguments: [String] = ProcessInfo.processInfo.arguments, locale: Locale = .current) -> AppComposer {
         #if DEBUG
         let scenario = value(after: "-scenario", in: arguments).flatMap(FakeGroceryServer.Scenario.init) ?? .normal
-        let httpClient: HTTPClient = FakeGroceryServer(scenario: scenario)
+        let server = FakeGroceryServer(scenario: scenario)
+        let httpClient: HTTPClient = server
         let baseURL = FakeGroceryServer.baseURL
+        let tracking: DeliveryTracking? = LegacyDeliveryTrackingAdapter(client: LegacyTrackingClient(server: server))
         #else
         let httpClient: HTTPClient = URLSessionHTTPClient(session: URLSession(configuration: URLSessionHTTPClient.apiConfiguration()))
         let baseURL = URL(string: "https://api.example.com")!
+        let tracking: DeliveryTracking? = nil
         #endif
 
         let resetState = arguments.contains("-reset-state")
-        let cartURL = URL.applicationSupportDirectory.appending(path: "cart.json")
-        if resetState {
-            try? FileManager.default.removeItem(at: cartURL)
+        let tokenStore = KeychainTokenStore()
+        if resetState { tokenStore.delete(account: User.demo.id.rawValue) }
+
+        let composer = AppComposer(
+            httpClient: httpClient, baseURL: baseURL,
+            makeCartStore: { customer in
+                let url = URL.applicationSupportDirectory.appending(path: "cart-\(customer.rawValue).json")
+                if resetState { try? FileManager.default.removeItem(at: url) }
+                return FileCartStore(fileURL: url)
+            },
+            makeOrderStore: { _ in
+                (try? SwiftDataOrderStore.makeContainer(inMemory: resetState)).map { SwiftDataOrderStore(modelContainer: $0) }
+            },
+            tokenStore: tokenStore, tracking: tracking, analytics: LoggerAnalytics(),
+            flags: FeatureFlags(arguments: arguments), locale: locale)
+
+        if arguments.contains("-signed-in") {
+            composer.signIn(.demo)
+        } else {
+            composer.restoreSession()
         }
-        let orderStore = (try? SwiftDataOrderStore.makeContainer(inMemory: resetState)).map { SwiftDataOrderStore(modelContainer: $0) }
-        return AppComposer(httpClient: httpClient, baseURL: baseURL, cartStore: FileCartStore(fileURL: cartURL),
-                           orderStore: orderStore, locale: locale)
+        return composer
     }
 
-    func makeSearchModel(onSelect: @escaping @MainActor (ProductID) -> Void) -> SearchModel {
-        SearchModel(search: RemoteProductSearch(client: httpClient, baseURL: baseURL), locale: locale,
-                    actions: .init(selectProduct: onSelect))
+    // MARK: Signing in and out
+
+    func restoreSession() {
+        if (try? tokenStore?.token(account: User.demo.id.rawValue)) != nil {
+            signIn(.demo)
+        }
     }
 
-    func makeProductDetailModel(id: ProductID) -> ProductDetailModel {
-        ProductDetailModel(id: id, loader: RemoteProductLoader(client: httpClient, baseURL: baseURL), cart: cart, locale: locale)
+    func signIn(_ user: User) {
+        try? tokenStore?.save(user.token, account: user.id.rawValue)
+        let recommendations: RecommendationLoading = flags.isEnabled(.cartRecommendations)
+            ? RemoteRecommendations(client: httpClient, baseURL: baseURL)
+            : NoRecommendations()
+        userScope = UserScope(user: user, httpClient: httpClient, cartStore: makeCartStore(user.id),
+                              orderStore: makeOrderStore(user.id), recommendations: recommendations, locale: locale)
     }
 
-    func makeCheckoutModel(onPlaced: @escaping @MainActor (Order) async -> Void) -> CheckoutModel {
-        let session = CheckoutSession()
+    /// Releases everything that belonged to the customer: cart model, order store, token.
+    func signOut() {
+        if let user = userScope?.user { tokenStore?.delete(account: user.id.rawValue) }
+        userScope = nil
+        router.reset()
+    }
+
+    var cart: CartModel? { userScope?.cart }
+
+    // MARK: Screens
+
+    /// Network first, cached copy when offline, timed in Debug. Nothing outside here knows.
+    func makeProductLoader() -> ProductLoader {
+        let remote = RemoteProductLoader(client: httpClient, baseURL: baseURL)
+        let loader = FallbackProductLoader(primary: CachingProductLoader(decoratee: remote, cache: productCache),
+                                           fallback: LocalProductLoader(cache: productCache))
+        return isDebug ? LoggingProductLoader(decoratee: loader) : loader
+    }
+
+    func makeSearchModel() -> SearchModel {
+        let router = self.router
+        return SearchModel(search: TrackedProductSearch(decoratee: RemoteProductSearch(client: httpClient, baseURL: baseURL),
+                                                        analytics: analytics),
+                           locale: locale,
+                           actions: .init(selectProduct: { router.show(.product($0)) }))
+    }
+
+    func makeProductDetailModel(id: ProductID) -> ProductDetailModel? {
+        guard let cart else { return nil }
+        return ProductDetailModel(id: id, loader: makeProductLoader(), cart: cart, locale: locale)
+    }
+
+    func makeCheckoutModel() -> CheckoutModel? {
+        guard let scope = userScope else { return nil }
+        let session = CheckoutSession()                     // per flow: a new one for each checkout
         let policy = DiscountPolicy(now: { Date() })
         let codes = ["WELCOME10": DiscountCode.percent(10, expires: .distantFuture, minimumSpend: Money(20))]
-        let cart = self.cart
+        let cart = scope.cart
+        let router = self.router
         return CheckoutModel(
             session: session,
             slot: SlotPickerModel(session: session, loader: RemoteDeliverySlotLoader(client: httpClient, baseURL: baseURL),
                                   postcode: "1011 AB", locale: locale),
             payment: PaymentPickerModel(session: session),
             promo: PromoCodeModel(session: session, policy: policy, codes: codes, itemsTotal: { cart.cart.total }),
-            placeOrder: PlaceOrderUseCase(orders: RemoteOrderSubmitter(client: httpClient, baseURL: baseURL)),
+            placeOrder: PlaceOrderUseCase(orders: RemoteOrderSubmitter(client: scope.authenticatedClient, baseURL: baseURL),
+                                          analytics: analytics),
             policy: policy,
             cart: { cart.cart },
             locale: locale,
             onPlaced: { order in
                 await cart.clear()
-                await onPlaced(order)
+                router.orderPlaced(order.id)
             })
     }
 
-    func makeDeliveryUpdatesModel() -> DeliveryUpdatesModel {
-        DeliveryUpdatesModel(permission: SystemNotificationPermission())
-    }
-
-    func makeOrderHistoryModel() -> OrderHistoryModel {
+    func makeOrderHistoryModel() -> OrderHistoryModel? {
+        guard let scope = userScope else { return nil }
         let reorder = ReorderService(catalogue: RemoteCatalogueQuery(client: httpClient, baseURL: baseURL))
-        let cart = self.cart
+        let cart = scope.cart
         return OrderHistoryModel(
-            loader: RemoteOrderHistory(client: httpClient, baseURL: baseURL), store: orderStore, locale: locale,
+            loader: RemoteOrderHistory(client: scope.authenticatedClient, baseURL: baseURL), store: scope.orderStore,
+            tracking: flags.isEnabled(.deliveryTracking) ? tracking : nil, locale: locale,
             reorder: { order in
                 let past = PastOrder(id: order.id, placedAt: order.placedAt,
                                      lines: order.lines.map { PastOrderLine(productID: $0.productID, name: $0.name, quantity: $0.quantity) })
@@ -103,6 +189,18 @@ final class AppComposer {
                 await cart.replace(with: result.cart)
                 return result
             })
+    }
+
+    func makeDeliveryUpdatesModel() -> DeliveryUpdatesModel {
+        DeliveryUpdatesModel(permission: SystemNotificationPermission())
+    }
+
+    static var buildIsDebug: Bool {
+        #if DEBUG
+        true
+        #else
+        false
+        #endif
     }
 
     private static func value(after flag: String, in arguments: [String]) -> String? {

@@ -17,14 +17,27 @@ public struct CartLineViewData: Equatable, Identifiable, Sendable {
 public final class CartModel: CartAdding {
     public private(set) var cart = Cart()
     public private(set) var isLoaded = false
+    public private(set) var recommended: [Product] = []
     private let store: CartStore
+    private let recommendations: RecommendationLoading
     private let locale: Locale
     private let now: @Sendable () -> Date
 
-    public init(store: CartStore, locale: Locale = .current, now: @escaping @Sendable () -> Date = Date.init) {
+    /// `recommendations` is a null object (`NoRecommendations`) when the feature is off, so the cart never checks.
+    public init(store: CartStore, recommendations: RecommendationLoading = NoRecommendations(),
+                locale: Locale = .current, now: @escaping @Sendable () -> Date = Date.init) {
         self.store = store
+        self.recommendations = recommendations
         self.locale = locale
         self.now = now
+    }
+
+    public func recommendedPrice(_ product: Product) -> String {
+        product.price.formatted(locale: locale)
+    }
+
+    public func loadRecommendations() async {
+        recommended = cart.isEmpty ? [] : ((try? await recommendations.recommendations(for: cart)) ?? [])
     }
 
     public var lines: [CartLineViewData] {
@@ -49,6 +62,7 @@ public final class CartModel: CartAdding {
         await onAppear()
         try cart.add(product, quantity: quantity)
         await persist()
+        recommended.removeAll { $0.id == product.id }
     }
 
     public func increment(_ id: ProductID) async {
@@ -107,6 +121,24 @@ public struct CartView: View {
                         let ids = offsets.map { model.lines[$0].id }
                         Task { for id in ids { await model.remove(id) } }
                     }
+                    if !model.recommended.isEmpty {
+                        Section(String(localized: "You might also like", bundle: .module)) {
+                            ForEach(model.recommended) { product in
+                                HStack {
+                                    Text(product.name)
+                                    Spacer()
+                                    Text(model.recommendedPrice(product)).monospacedDigit()
+                                    Button { Task { try? await model.add(product, quantity: 1) } } label: {
+                                        Image(systemName: "plus.circle.fill")
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .accessibilityLabel(Text("Add \(product.name)", bundle: .module))
+                                    .accessibilityIdentifier("cart.recommended.\(product.id.rawValue)")
+                                }
+                            }
+                        }
+                    }
                 }
                 .safeAreaInset(edge: .bottom) {
                     VStack(spacing: 8) {
@@ -128,7 +160,10 @@ public struct CartView: View {
             }
         }
         .navigationTitle(Text("Cart", bundle: .module))
-        .task { await model.onAppear() }
+        .task {
+            await model.onAppear()
+            await model.loadRecommendations()
+        }
     }
 }
 

@@ -71,6 +71,19 @@ public final class RemoteOrderHistory: OrderHistoryLoading {
     }
 }
 
+public final class RemoteRecommendations: RecommendationLoading {
+    private let api: GroceryAPIClient
+
+    public init(client: HTTPClient, baseURL: URL) {
+        api = GroceryAPIClient(client: client, baseURL: baseURL)
+    }
+
+    public func recommendations(for cart: Cart) async throws -> [Product] {
+        let (data, response) = try await api.send(GroceryEndpoints.recommendations(for: cart.lines.map(\.productID)))
+        return try ResponseMapper.decode([ProductDTO].self, from: data, response).map { $0.toDomain() }
+    }
+}
+
 public final class RemoteCatalogueQuery: CatalogueQuerying {
     private let api: GroceryAPIClient
 

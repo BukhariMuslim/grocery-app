@@ -101,6 +101,8 @@ public final class FakeGroceryServer: HTTPClient, @unchecked Sendable {
             return placeOrder(request)
         case ("GET", "orders", nil):
             return orders(cursor: query["cursor"])
+        case ("GET", "recommendations", nil):
+            return recommendations(excluding: Set((query["ids"] ?? "").split(separator: ",").map(String.init)))
         default:
             return response(404, Data())
         }
@@ -184,6 +186,22 @@ public final class FakeGroceryServer: HTTPClient, @unchecked Sendable {
         case .success(let order): return json(201, order)
         case .failure(let conflict): return json(409, conflict)
         }
+    }
+
+    /// Three in-stock products that aren't in the cart, preferring offers.
+    private func recommendations(excluding ids: Set<String>) -> (Data, HTTPURLResponse) {
+        let picks = state.withLock { state in
+            state.productOrder.compactMap { state.products[$0] }
+                .filter { !ids.contains($0.id) && $0.stock > 0 }
+                .sorted { ($0.wasPriceMinor != nil ? 0 : 1, $0.id) < ($1.wasPriceMinor != nil ? 0 : 1, $1.id) }
+                .prefix(3)
+        }
+        return json(200, Array(picks))
+    }
+
+    /// When an order was placed, for the tracking client. Nil for an unknown order.
+    func placedAt(of orderID: String) -> Date? {
+        state.withLock { $0.orders.first { $0.id == orderID }?.placedAt }
     }
 
     private func orders(cursor: String?) -> (Data, HTTPURLResponse) {

@@ -10,7 +10,7 @@ let package = Package(
     products: [
         .library(name: "GroceryKit", targets: ["CoreModels", "Checkout", "HTTP", "GroceryAPI", "Storage", "DesignSystem",
                                                     "SearchFeature", "ProductDetailFeature", "CartFeature",
-                                                    "CheckoutFeature", "OrderHistoryFeature"]),
+                                                    "CheckoutFeature", "OrderHistoryFeature", "Decorators"]),
         .library(name: "FakeGroceryAPI", targets: ["FakeGroceryAPI"]),
     ],
     dependencies: [
@@ -38,6 +38,9 @@ let package = Package(
         .target(name: "CheckoutFeature", dependencies: ["CoreModels", "Checkout", "DesignSystem"], resources: [.process("Resources")]),
         .target(name: "OrderHistoryFeature", dependencies: ["CoreModels", "Checkout", "DesignSystem"], resources: [.process("Resources")]),
 
+        // Composition and Design Patterns
+        .target(name: "Decorators", dependencies: ["CoreModels", "Checkout"]),
+
         .testTarget(name: "CoreModelsTests", dependencies: ["CoreModels"]),
         .testTarget(name: "CheckoutTests", dependencies: ["Checkout"]),
         .testTarget(name: "HTTPTests", dependencies: ["HTTP"]),
@@ -45,6 +48,7 @@ let package = Package(
         .testTarget(name: "StorageTests", dependencies: ["Storage"]),
         .testTarget(name: "FeatureTests", dependencies: ["DesignSystem", "SearchFeature", "ProductDetailFeature",
                                                          "CartFeature", "CheckoutFeature", "OrderHistoryFeature"]),
+        .testTarget(name: "DecoratorsTests", dependencies: ["Decorators", "Storage"]),
         // Testing in Swift
         .testTarget(name: "SnapshotTests", dependencies: [
             "SearchFeature", "CartFeature",
