@@ -10,7 +10,7 @@ course.
 | 2 | Networking | `HTTP` (client, endpoints, auth and retry decorators), `GroceryAPI` (endpoints, DTOs, remote loaders), `FakeGroceryAPI` (offline server for the app and tests) | built |
 | 3 | Persistence | `Storage`: `FileCartStore` (versioned, migrates v1), `SwiftDataOrderStore`, `Preferences`, `KeychainTokenStore`, `CataloguePolicy`, `FileCatalogueStore`; ports `CartStore`, `OrderStore`, `CatalogueStore` in `CoreModels` | built |
 | 4 | UI and Presentation | `DesignSystem`, feature modules (`SearchFeature`, `ProductDetailFeature`, `CartFeature`, `CheckoutFeature`, `OrderHistoryFeature`) with English and Dutch String Catalogs, and the iOS app in `App/` (a first, small `AppComposer`) | built |
-| 5 | Testing in Swift | test suites across modules, acceptance and UI tests | planned |
+| 5 | Testing in Swift | `DeliverySlotPolicy` (injected clock), `NotificationPermission` + `DeliveryUpdatesModel`, leak tests, snapshot tests (swift-snapshot-testing), acceptance tests through `AppComposer` (`App/GroceryAppTests`), UI tests (`App/GroceryAppUITests`), shared scheme with random/parallel unit tests, `scripts/test.sh`, `flaky.sh`, `coverage.sh` | written, **not yet built** |
 | 6 | Composition and Design Patterns | `AppComposer`, router, deep links, decorators | planned |
 | 7 | Swift Concurrency and Memory | Swift 6 isolation pass, image cache actor, leak and race checks | planned |
 | 8 | Shipping iOS Apps | xcconfig files, CI scripts and workflows, logging, MetricKit | planned |

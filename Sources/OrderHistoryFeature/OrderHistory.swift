@@ -120,15 +120,20 @@ public final class OrderHistoryModel {
 
 public struct OrderHistoryView: View {
     private let model: OrderHistoryModel
+    private let deliveryUpdates: DeliveryUpdatesModel?
 
-    public init(model: OrderHistoryModel) {
+    public init(model: OrderHistoryModel, deliveryUpdates: DeliveryUpdatesModel? = nil) {
         self.model = model
+        self.deliveryUpdates = deliveryUpdates
     }
 
     public var body: some View {
         LoadStateView(state: model.state, emptyTitle: LocalizedStringResource("No orders yet", bundle: .atURL(Bundle.module.bundleURL)),
                       retry: { Task { await model.load() } }) { rows in
             List {
+                if let deliveryUpdates {
+                    DeliveryUpdatesBanner(model: deliveryUpdates)
+                }
                 if model.isShowingSavedOrders {
                     Text("You're offline. Showing saved orders.", bundle: .module).font(.footnote).foregroundStyle(.secondary)
                 }
@@ -144,7 +149,10 @@ public struct OrderHistoryView: View {
             }
         }
         .navigationTitle(Text("Orders", bundle: .module))
-        .task { await model.load() }
+        .task {
+            await deliveryUpdates?.onAppear()
+            await model.load()
+        }
         .refreshable { await model.load() }
     }
 }

@@ -24,26 +24,36 @@ final class AppComposer {
     private let orderStore: OrderStore?
     private let locale: Locale
 
-    init(arguments: [String] = ProcessInfo.processInfo.arguments, locale: Locale = .current) {
+    /// Takes its outer edges (network, disk) as parameters, so acceptance tests can build the real app
+    /// around the fake server and in-memory stores.
+    init(httpClient: HTTPClient, baseURL: URL, cartStore: CartStore, orderStore: OrderStore?, locale: Locale = .current) {
+        self.httpClient = httpClient
+        self.baseURL = baseURL
+        self.orderStore = orderStore
         self.locale = locale
+        imageLoader = ThumbnailLoader(client: httpClient)
+        cart = CartModel(store: cartStore, locale: locale)
+    }
+
+    /// The app as it runs: the fake server in Debug, launch arguments for tests (`-scenario`, `-reset-state`).
+    static func live(arguments: [String] = ProcessInfo.processInfo.arguments, locale: Locale = .current) -> AppComposer {
         #if DEBUG
-        let scenario = Self.value(after: "-scenario", in: arguments).flatMap(FakeGroceryServer.Scenario.init) ?? .normal
-        let server = FakeGroceryServer(scenario: scenario)
-        baseURL = FakeGroceryServer.baseURL
-        httpClient = server
+        let scenario = value(after: "-scenario", in: arguments).flatMap(FakeGroceryServer.Scenario.init) ?? .normal
+        let httpClient: HTTPClient = FakeGroceryServer(scenario: scenario)
+        let baseURL = FakeGroceryServer.baseURL
         #else
-        baseURL = URL(string: "https://api.example.com")!
-        httpClient = URLSessionHTTPClient(session: URLSession(configuration: URLSessionHTTPClient.apiConfiguration()))
+        let httpClient: HTTPClient = URLSessionHTTPClient(session: URLSession(configuration: URLSessionHTTPClient.apiConfiguration()))
+        let baseURL = URL(string: "https://api.example.com")!
         #endif
 
-        let support = URL.applicationSupportDirectory
-        if arguments.contains("-reset-state") {
-            try? FileManager.default.removeItem(at: support.appending(path: "cart.json"))
+        let resetState = arguments.contains("-reset-state")
+        let cartURL = URL.applicationSupportDirectory.appending(path: "cart.json")
+        if resetState {
+            try? FileManager.default.removeItem(at: cartURL)
         }
-        imageLoader = ThumbnailLoader(client: httpClient)
-        cart = CartModel(store: FileCartStore(fileURL: support.appending(path: "cart.json")), locale: locale)
-        orderStore = (try? SwiftDataOrderStore.makeContainer(inMemory: arguments.contains("-reset-state")))
-            .map { SwiftDataOrderStore(modelContainer: $0) }
+        let orderStore = (try? SwiftDataOrderStore.makeContainer(inMemory: resetState)).map { SwiftDataOrderStore(modelContainer: $0) }
+        return AppComposer(httpClient: httpClient, baseURL: baseURL, cartStore: FileCartStore(fileURL: cartURL),
+                           orderStore: orderStore, locale: locale)
     }
 
     func makeSearchModel(onSelect: @escaping @MainActor (ProductID) -> Void) -> SearchModel {
@@ -74,6 +84,10 @@ final class AppComposer {
                 await cart.clear()
                 await onPlaced(order)
             })
+    }
+
+    func makeDeliveryUpdatesModel() -> DeliveryUpdatesModel {
+        DeliveryUpdatesModel(permission: SystemNotificationPermission())
     }
 
     func makeOrderHistoryModel() -> OrderHistoryModel {

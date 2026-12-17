@@ -13,6 +13,10 @@ let package = Package(
                                                     "CheckoutFeature", "OrderHistoryFeature"]),
         .library(name: "FakeGroceryAPI", targets: ["FakeGroceryAPI"]),
     ],
+    dependencies: [
+        // Testing in Swift: snapshot tests (test target only; the app doesn't link it).
+        .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.18.0"),
+    ],
     targets: [
         // System Design
         .target(name: "CoreModels"),
@@ -41,6 +45,11 @@ let package = Package(
         .testTarget(name: "StorageTests", dependencies: ["Storage"]),
         .testTarget(name: "FeatureTests", dependencies: ["DesignSystem", "SearchFeature", "ProductDetailFeature",
                                                          "CartFeature", "CheckoutFeature", "OrderHistoryFeature"]),
+        // Testing in Swift
+        .testTarget(name: "SnapshotTests", dependencies: [
+            "SearchFeature", "CartFeature",
+            .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
+        ], exclude: ["__Snapshots__"]),
     ],
     swiftLanguageModes: [.v6]
 )

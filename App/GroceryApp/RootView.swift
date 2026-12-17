@@ -52,13 +52,17 @@ private struct ShopTab: View {
 private struct OrdersTab: View {
     let composer: AppComposer
     @State private var model: OrderHistoryModel?
+    @State private var deliveryUpdates: DeliveryUpdatesModel?
 
     var body: some View {
         NavigationStack {
-            if let model { OrderHistoryView(model: model) }
+            if let model { OrderHistoryView(model: model, deliveryUpdates: deliveryUpdates) }
         }
         .onAppear {
-            if model == nil { model = composer.makeOrderHistoryModel() }
+            if model == nil {
+                model = composer.makeOrderHistoryModel()
+                deliveryUpdates = composer.makeDeliveryUpdatesModel()
+            }
         }
     }
 }

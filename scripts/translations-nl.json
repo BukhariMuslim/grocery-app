@@ -40,8 +40,14 @@
   "Spend at least %@ to use this code.": "Besteed minimaal %@ om deze code te gebruiken.",
   "That code has expired.": "Deze code is verlopen.",
   "That code isn't valid.": "Deze code is ongeldig.",
-  "%lld items": {"one": "%lld artikel", "other": "%lld artikelen"},
-  "Added to your cart. %lld items in your cart.": {"one": "Toegevoegd aan je winkelwagen. %lld artikel in je winkelwagen.", "other": "Toegevoegd aan je winkelwagen. %lld artikelen in je winkelwagen."},
+  "%lld items": {
+    "one": "%lld artikel",
+    "other": "%lld artikelen"
+  },
+  "Added to your cart. %lld items in your cart.": {
+    "one": "Toegevoegd aan je winkelwagen. %lld artikel in je winkelwagen.",
+    "other": "Toegevoegd aan je winkelwagen. %lld artikelen in je winkelwagen."
+  },
   "Added to your cart. Not available: %@.": "Toegevoegd aan je winkelwagen. Niet beschikbaar: %@.",
   "Being picked": "Wordt verzameld",
   "Cancelled": "Geannuleerd",
@@ -55,5 +61,9 @@
   "Placed": "Geplaatst",
   "Reorder": "Opnieuw bestellen",
   "Updated": "Bijgewerkt",
-  "You're offline. Showing saved orders.": "Je bent offline. Opgeslagen bestellingen worden getoond."
+  "You're offline. Showing saved orders.": "Je bent offline. Opgeslagen bestellingen worden getoond.",
+  "Get delivery updates": "Bezorgupdates ontvangen",
+  "Turn on": "Aanzetten",
+  "Turn on notifications in Settings to get delivery updates.": "Zet meldingen aan in Instellingen om bezorgupdates te ontvangen.",
+  "Open Settings": "Open Instellingen"
 }
