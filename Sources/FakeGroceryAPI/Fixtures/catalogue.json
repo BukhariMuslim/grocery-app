@@ -1,0 +1,292 @@
+{
+ "products": [
+  {
+   "id": "milk",
+   "name": "Whole Milk 1L",
+   "price_minor": 119,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 24,
+   "image_url": "https://api.example.com/v1/images/milk.png"
+  },
+  {
+   "id": "semi-skimmed-milk",
+   "name": "Semi-Skimmed Milk 1L",
+   "price_minor": 109,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 18,
+   "image_url": "https://api.example.com/v1/images/semi-skimmed-milk.png"
+  },
+  {
+   "id": "oat-drink",
+   "name": "Oat Drink 1L",
+   "price_minor": 219,
+   "was_price_minor": 249,
+   "currency": "EUR",
+   "stock": 9,
+   "image_url": "https://api.example.com/v1/images/oat-drink.png"
+  },
+  {
+   "id": "bread",
+   "name": "Sourdough Bread",
+   "price_minor": 320,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 6,
+   "image_url": "https://api.example.com/v1/images/bread.png"
+  },
+  {
+   "id": "wholemeal-bread",
+   "name": "Wholemeal Sliced Bread",
+   "price_minor": 189,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 0,
+   "image_url": "https://api.example.com/v1/images/wholemeal-bread.png"
+  },
+  {
+   "id": "croissants",
+   "name": "Butter Croissants, pack of 4",
+   "price_minor": 349,
+   "was_price_minor": 399,
+   "currency": "EUR",
+   "stock": 12,
+   "image_url": "https://api.example.com/v1/images/croissants.png"
+  },
+  {
+   "id": "eggs",
+   "name": "Organic free-range large brown eggs, pack of 12",
+   "price_minor": 449,
+   "was_price_minor": 529,
+   "currency": "EUR",
+   "stock": 2,
+   "image_url": "https://api.example.com/v1/images/eggs.png"
+  },
+  {
+   "id": "butter",
+   "name": "Salted Butter 250g",
+   "price_minor": 279,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 15,
+   "image_url": "https://api.example.com/v1/images/butter.png"
+  },
+  {
+   "id": "cheddar",
+   "name": "Mature Cheddar 400g",
+   "price_minor": 489,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 7,
+   "image_url": "https://api.example.com/v1/images/cheddar.png"
+  },
+  {
+   "id": "yoghurt",
+   "name": "Greek Yoghurt 500g",
+   "price_minor": 259,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 20,
+   "image_url": "https://api.example.com/v1/images/yoghurt.png"
+  },
+  {
+   "id": "bananas",
+   "name": "Bananas, bunch of 5",
+   "price_minor": 149,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 30,
+   "image_url": "https://api.example.com/v1/images/bananas.png"
+  },
+  {
+   "id": "apples",
+   "name": "Braeburn Apples, pack of 6",
+   "price_minor": 229,
+   "was_price_minor": 269,
+   "currency": "EUR",
+   "stock": 14,
+   "image_url": "https://api.example.com/v1/images/apples.png"
+  },
+  {
+   "id": "strawberries",
+   "name": "Strawberries 400g",
+   "price_minor": 399,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 3,
+   "image_url": "https://api.example.com/v1/images/strawberries.png"
+  },
+  {
+   "id": "avocados",
+   "name": "Ripe Avocados, pack of 2",
+   "price_minor": 249,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 0,
+   "image_url": "https://api.example.com/v1/images/avocados.png"
+  },
+  {
+   "id": "tomatoes",
+   "name": "Vine Tomatoes 500g",
+   "price_minor": 219,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 11,
+   "image_url": "https://api.example.com/v1/images/tomatoes.png"
+  },
+  {
+   "id": "cucumber",
+   "name": "Cucumber",
+   "price_minor": 79,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 25,
+   "image_url": "https://api.example.com/v1/images/cucumber.png"
+  },
+  {
+   "id": "spinach",
+   "name": "Baby Spinach 200g",
+   "price_minor": 179,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 8,
+   "image_url": "https://api.example.com/v1/images/spinach.png"
+  },
+  {
+   "id": "potatoes",
+   "name": "White Potatoes 2kg",
+   "price_minor": 249,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 16,
+   "image_url": "https://api.example.com/v1/images/potatoes.png"
+  },
+  {
+   "id": "onions",
+   "name": "Brown Onions 1kg",
+   "price_minor": 129,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 22,
+   "image_url": "https://api.example.com/v1/images/onions.png"
+  },
+  {
+   "id": "carrots",
+   "name": "Carrots 1kg",
+   "price_minor": 99,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 19,
+   "image_url": "https://api.example.com/v1/images/carrots.png"
+  },
+  {
+   "id": "chicken",
+   "name": "Chicken Breast Fillets 500g",
+   "price_minor": 649,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 5,
+   "image_url": "https://api.example.com/v1/images/chicken.png"
+  },
+  {
+   "id": "salmon",
+   "name": "Salmon Fillets, 2 pack",
+   "price_minor": 799,
+   "was_price_minor": 899,
+   "currency": "EUR",
+   "stock": 4,
+   "image_url": "https://api.example.com/v1/images/salmon.png"
+  },
+  {
+   "id": "pasta",
+   "name": "Spaghetti 500g",
+   "price_minor": 119,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 40,
+   "image_url": "https://api.example.com/v1/images/pasta.png"
+  },
+  {
+   "id": "rice",
+   "name": "Basmati Rice 1kg",
+   "price_minor": 289,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 13,
+   "image_url": "https://api.example.com/v1/images/rice.png"
+  },
+  {
+   "id": "tomato-sauce",
+   "name": "Tomato & Basil Pasta Sauce 500g",
+   "price_minor": 199,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 17,
+   "image_url": "https://api.example.com/v1/images/tomato-sauce.png"
+  },
+  {
+   "id": "olive-oil",
+   "name": "Extra Virgin Olive Oil 500ml",
+   "price_minor": 749,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 9,
+   "image_url": "https://api.example.com/v1/images/olive-oil.png"
+  },
+  {
+   "id": "coffee",
+   "name": "Ground Coffee 250g",
+   "price_minor": 479,
+   "was_price_minor": 549,
+   "currency": "EUR",
+   "stock": 10,
+   "image_url": "https://api.example.com/v1/images/coffee.png"
+  },
+  {
+   "id": "tea",
+   "name": "English Breakfast Tea, 80 bags",
+   "price_minor": 339,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 21,
+   "image_url": "https://api.example.com/v1/images/tea.png"
+  },
+  {
+   "id": "orange-juice",
+   "name": "Orange Juice 1L",
+   "price_minor": 259,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 0,
+   "image_url": "https://api.example.com/v1/images/orange-juice.png"
+  },
+  {
+   "id": "water",
+   "name": "Sparkling Water 6 x 1.5L",
+   "price_minor": 399,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 12,
+   "image_url": "https://api.example.com/v1/images/water.png"
+  },
+  {
+   "id": "chocolate",
+   "name": "Dark Chocolate 70% 100g",
+   "price_minor": 189,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 28,
+   "image_url": "https://api.example.com/v1/images/chocolate.png"
+  },
+  {
+   "id": "cereal",
+   "name": "Oat Granola 500g",
+   "price_minor": 349,
+   "was_price_minor": null,
+   "currency": "EUR",
+   "stock": 6,
+   "image_url": "https://api.example.com/v1/images/cereal.png"
+  }
+ ]
+}

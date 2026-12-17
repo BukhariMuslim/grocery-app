@@ -1,0 +1,132 @@
+import Foundation
+import Testing
+import CoreModels
+import Checkout
+import HTTP
+@testable import GroceryAPI
+import FakeGroceryAPI
+
+/// The app's real loaders against the fake server: proves both sides agree on the JSON.
+@Suite("Grocery API contract")
+struct GroceryAPIContractTests {
+    private let server = FakeGroceryServer(latency: .zero, now: { Date(timeIntervalSince1970: 1_798_000_000) })
+    private var baseURL: URL { FakeGroceryServer.baseURL }
+
+    @Test("Search returns a page and a cursor, then the last page without one")
+    func searchPages() async throws {
+        let search = RemoteProductSearch(client: server, baseURL: baseURL)
+        let first = try await search.search("", cursor: nil)
+        #expect(first.products.count == 10)
+        #expect(first.nextCursor != nil)
+
+        var cursor = first.nextCursor
+        var all = first.products
+        while let next = cursor {
+            let page = try await search.search("", cursor: next)
+            all += page.products
+            cursor = page.nextCursor
+        }
+        #expect(all.count == 32)
+        #expect(Set(all.map(\.id)).count == 32)
+    }
+
+    @Test("Search matches every word, ignoring case")
+    func searchMatching() async throws {
+        let page = try await RemoteProductSearch(client: server, baseURL: baseURL).search("MILK whole", cursor: nil)
+        #expect(page.products.map(\.name) == ["Whole Milk 1L"])
+    }
+
+    @Test("Loads a product with its offer price and stock")
+    func product() async throws {
+        let eggs = try await RemoteProductLoader(client: server, baseURL: baseURL).load("eggs")
+        #expect(eggs.price == Money(4.49))
+        #expect(eggs.wasPrice == Money(5.29))
+        #expect(eggs.stock == 2)
+    }
+
+    @Test("A missing product is notFound")
+    func missingProduct() async {
+        await #expect(throws: LoadError.notFound) {
+            try await RemoteProductLoader(client: server, baseURL: baseURL).load("unicorn")
+        }
+    }
+
+    @Test("Order history decodes an unknown status instead of failing")
+    func unknownStatus() async throws {
+        let page = try await RemoteOrderHistory(client: server, baseURL: baseURL).orders(cursor: nil)
+        #expect(page.orders.map(\.id) == ["A-1000", "A-0999", "A-0998"])
+        #expect(page.orders.first?.status == .unknown("substituted"))
+        #expect(page.orders.last?.total == Money(13.52))   // 3 × 1.15 + 3.10 + 2 × 1.49 + 3.99 delivery
+    }
+
+    @Test("Delivery slots cover the next 7 days, 4 a day")
+    func slots() async throws {
+        let slots = try await RemoteDeliverySlotLoader(client: server, baseURL: baseURL).slots(for: "1011 AB")
+        #expect(slots.count == 28)
+        #expect(slots.contains { !$0.isAvailable })
+    }
+
+    @Test("Placing an order reduces stock and appears in history")
+    func placeOrder() async throws {
+        var cart = Cart()
+        try cart.add("eggs", name: "Eggs", price: Money(4.49), quantity: 2)
+        let order = try await RemoteOrderSubmitter(client: server, baseURL: baseURL).submit(cart, slot: "2026-12-18-10")
+
+        #expect(order.id == "A-1001")
+        #expect(order.lines.map(\.quantity) == [2])
+        #expect(try await RemoteProductLoader(client: server, baseURL: baseURL).load("eggs").stock == 0)
+        #expect(try await RemoteOrderHistory(client: server, baseURL: baseURL).orders(cursor: nil).orders.first?.id == "A-1001")
+    }
+
+    @Test("Sending the same order twice with one key places it once")
+    func idempotent() async throws {
+        var cart = Cart()
+        try cart.add("milk", name: "Milk", price: Money(1.19))
+        let submitter = RemoteOrderSubmitter(client: server, baseURL: baseURL, makeIdempotencyKey: { "same-key" })
+        let first = try await submitter.submit(cart, slot: "2026-12-18-10")
+        let second = try await submitter.submit(cart, slot: "2026-12-18-10")
+        #expect(first.id == second.id)
+    }
+
+    @Test("Ordering more than is in stock fails with the products that ran out")
+    func outOfStock() async throws {
+        var cart = Cart()
+        try cart.add("eggs", name: "Eggs", price: Money(4.49), quantity: 3)
+        await #expect(throws: CheckoutError.outOfStock(["eggs"])) {
+            try await RemoteOrderSubmitter(client: server, baseURL: baseURL).submit(cart, slot: "2026-12-18-10")
+        }
+    }
+
+    @Test("Offline maps to .offline, a 503 to .serverUnavailable")
+    func failures() async {
+        server.scenario = .offline
+        await #expect(throws: LoadError.offline) { try await RemoteProductLoader(client: server, baseURL: baseURL).load("milk") }
+        server.scenario = .serverError
+        await #expect(throws: LoadError.serverUnavailable) { try await RemoteProductLoader(client: server, baseURL: baseURL).load("milk") }
+    }
+
+    @Test("A malformed item is dropped and the rest of the page kept")
+    func lossyDecoding() async throws {
+        let json = #"{"items":[{"id":"milk","name":"Milk","price_minor":119,"currency":"EUR","stock":3},{"id":"broken"}],"next_cursor":null}"#
+        let client = StaticResponseClient(status: 200, body: json)
+        let page = try await RemoteProductSearch(client: client, baseURL: baseURL).search("milk", cursor: nil)
+        #expect(page.products.map(\.id) == ["milk"])
+    }
+
+    @Test("Through a real URLSession: the fake server answers via URLProtocol")
+    func endToEnd() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        FakeGroceryURLProtocol.install(server, in: configuration)
+        let client = URLSessionHTTPClient(session: URLSession(configuration: configuration))
+        let milk = try await RemoteProductLoader(client: client, baseURL: baseURL).load("milk")
+        #expect(milk.name == "Whole Milk 1L")
+    }
+}
+
+private struct StaticResponseClient: HTTPClient {
+    let status: Int
+    let body: String
+    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+    }
+}

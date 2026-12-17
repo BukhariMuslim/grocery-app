@@ -7,7 +7,7 @@ course.
 | # | Course | Adds | Status |
 |---|---|---|---|
 | 1 | System Design | `CoreModels` (Money, IDs, Product, Cart, Order, DeliverySlot), `Checkout` (delivery options, payments boundary, PlaceOrderUseCase, DiscountPolicy, ReorderService) | built |
-| 2 | Networking | `HTTP`, `CatalogueAPI`, `FakeGroceryAPI` | next |
+| 2 | Networking | `HTTP` (client, endpoints, auth and retry decorators), `GroceryAPI` (endpoints, DTOs, remote loaders), `FakeGroceryAPI` (offline server for the app and tests) | built |
 | 3 | Persistence | `Storage` (cart file store, order store, preferences, token store, cache policy) | planned |
 | 4 | UI and Presentation | feature modules, `DesignSystem`, the iOS app target | planned |
 | 5 | Testing in Swift | test suites across modules, acceptance and UI tests | planned |
@@ -22,6 +22,8 @@ course.
 - `Product(id:name:price:wasPrice:stock:imageURL:)`, `isInStock`.
 - `Cart`: lines change only through `add(_:quantity:)`, `setQuantity(_:of:)`, `remove(_:)`; 20 per product at most.
 - `OrderSubmitting.submit(_ cart: Cart, slot: DeliverySlotID) async throws -> Order`.
+- Ports in `CoreModels`: `ProductLoader`, `ProductSearch`, `DeliverySlotLoading`, `OrderHistoryLoading`, all throwing `LoadError`.
+- `HTTPClient.data(for:) async throws -> (Data, HTTPURLResponse)`; base URL `https://api.example.com`, served by `FakeGroceryServer` in development and tests.
 
 ## Running it
 

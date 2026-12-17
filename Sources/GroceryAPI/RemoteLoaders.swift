@@ -1,0 +1,119 @@
+import Foundation
+import CoreModels
+import Checkout
+import HTTP
+
+/// Shared plumbing: send an endpoint, map transport errors to `LoadError`.
+struct GroceryAPIClient: Sendable {
+    let client: HTTPClient
+    let baseURL: URL
+
+    func send(_ endpoint: Endpoint) async throws(LoadError) -> (Data, HTTPURLResponse) {
+        do {
+            return try await client.data(for: endpoint.request(baseURL: baseURL))
+        } catch {
+            throw LoadError(error)
+        }
+    }
+}
+
+public final class RemoteProductLoader: ProductLoader {
+    private let api: GroceryAPIClient
+
+    public init(client: HTTPClient, baseURL: URL) {
+        api = GroceryAPIClient(client: client, baseURL: baseURL)
+    }
+
+    public func load(_ id: ProductID) async throws(LoadError) -> Product {
+        let (data, response) = try await api.send(GroceryEndpoints.product(id))
+        return try ResponseMapper.decode(ProductDTO.self, from: data, response).toDomain()
+    }
+}
+
+public final class RemoteProductSearch: ProductSearch {
+    private let api: GroceryAPIClient
+
+    public init(client: HTTPClient, baseURL: URL) {
+        api = GroceryAPIClient(client: client, baseURL: baseURL)
+    }
+
+    public func search(_ query: String, cursor: String?) async throws(LoadError) -> SearchPage {
+        let (data, response) = try await api.send(GroceryEndpoints.search(query, cursor: cursor))
+        let dto = try ResponseMapper.decode(SearchPageDTO.self, from: data, response)
+        return SearchPage(products: dto.items.compactMap(\.value).map { $0.toDomain() }, nextCursor: dto.nextCursor)
+    }
+}
+
+public final class RemoteDeliverySlotLoader: DeliverySlotLoading {
+    private let api: GroceryAPIClient
+
+    public init(client: HTTPClient, baseURL: URL) {
+        api = GroceryAPIClient(client: client, baseURL: baseURL)
+    }
+
+    public func slots(for postcode: String) async throws(LoadError) -> [DeliverySlot] {
+        let (data, response) = try await api.send(GroceryEndpoints.deliverySlots(postcode: postcode))
+        return try ResponseMapper.decode([DeliverySlotDTO].self, from: data, response).map { $0.toDomain() }
+    }
+}
+
+public final class RemoteOrderHistory: OrderHistoryLoading {
+    private let api: GroceryAPIClient
+
+    public init(client: HTTPClient, baseURL: URL) {
+        api = GroceryAPIClient(client: client, baseURL: baseURL)
+    }
+
+    public func orders(cursor: String?) async throws(LoadError) -> OrderPage {
+        let (data, response) = try await api.send(GroceryEndpoints.orders(cursor: cursor))
+        let dto = try ResponseMapper.decode(OrderPageDTO.self, from: data, response)
+        return OrderPage(orders: dto.items.map { $0.toDomain() }, nextCursor: dto.nextCursor)
+    }
+}
+
+public final class RemoteCatalogueQuery: CatalogueQuerying {
+    private let api: GroceryAPIClient
+
+    public init(client: HTTPClient, baseURL: URL) {
+        api = GroceryAPIClient(client: client, baseURL: baseURL)
+    }
+
+    public func availability(of products: [ProductID]) async throws -> [ProductID: (stock: Int, price: Money)] {
+        let (data, response) = try await api.send(GroceryEndpoints.availability(products))
+        let items = try ResponseMapper.decode([AvailabilityDTO].self, from: data, response)
+        return Dictionary(uniqueKeysWithValues: items.map {
+            (ProductID(rawValue: $0.id), (stock: $0.stock, price: Money(minorUnits: $0.priceMinor, currency: Currency(code: $0.currency))))
+        })
+    }
+}
+
+/// Places orders. Each order gets an idempotency key, so a retried request can't place it twice.
+public final class RemoteOrderSubmitter: OrderSubmitting {
+    private let api: GroceryAPIClient
+    private let makeIdempotencyKey: @Sendable () -> String
+
+    public init(client: HTTPClient, baseURL: URL,
+                makeIdempotencyKey: @escaping @Sendable () -> String = { UUID().uuidString }) {
+        api = GroceryAPIClient(client: client, baseURL: baseURL)
+        self.makeIdempotencyKey = makeIdempotencyKey
+    }
+
+    public func submit(_ cart: Cart, slot: DeliverySlotID) async throws -> Order {
+        let body = PlaceOrderRequestDTO(
+            slotID: slot.rawValue,
+            lines: cart.lines.map { .init(productID: $0.productID.rawValue, quantity: $0.quantity) }
+        )
+        let data = try GroceryJSON.encoder().encode(body)
+        let (responseData, response) = try await api.send(GroceryEndpoints.placeOrder(data, idempotencyKey: makeIdempotencyKey()))
+        if response.statusCode == 409 {
+            throw CheckoutError.outOfStock(try decodeOutOfStock(responseData))
+        }
+        return try ResponseMapper.decode(OrderDTO.self, from: responseData, response, success: 201).toDomain()
+    }
+
+    private func decodeOutOfStock(_ data: Data) throws -> [ProductID] {
+        struct Conflict: Decodable { let outOfStock: [String]; enum CodingKeys: String, CodingKey { case outOfStock = "out_of_stock" } }
+        let conflict = try? GroceryJSON.decoder().decode(Conflict.self, from: data)
+        return (conflict?.outOfStock ?? []).map(ProductID.init(rawValue:))
+    }
+}

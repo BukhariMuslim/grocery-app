@@ -7,15 +7,23 @@ let package = Package(
     name: "GroceryKit",
     platforms: [.iOS(.v18), .macOS(.v15)],
     products: [
-        .library(name: "GroceryKit", targets: ["CoreModels", "Checkout"]),
+        .library(name: "GroceryKit", targets: ["CoreModels", "Checkout", "HTTP", "GroceryAPI"]),
+        .library(name: "FakeGroceryAPI", targets: ["FakeGroceryAPI"]),
     ],
     targets: [
         // System Design
         .target(name: "CoreModels"),
         .target(name: "Checkout", dependencies: ["CoreModels"]),
 
+        // Networking
+        .target(name: "HTTP"),
+        .target(name: "GroceryAPI", dependencies: ["CoreModels", "Checkout", "HTTP"]),
+        .target(name: "FakeGroceryAPI", dependencies: ["CoreModels", "HTTP"], resources: [.process("Fixtures")]),
+
         .testTarget(name: "CoreModelsTests", dependencies: ["CoreModels"]),
         .testTarget(name: "CheckoutTests", dependencies: ["Checkout"]),
+        .testTarget(name: "HTTPTests", dependencies: ["HTTP"]),
+        .testTarget(name: "GroceryAPITests", dependencies: ["GroceryAPI", "FakeGroceryAPI", "HTTP"]),
     ],
     swiftLanguageModes: [.v6]
 )
