@@ -19,8 +19,7 @@ struct MemoryLeakTests {
             let sut = SearchModel(search: search, actions: .init(selectProduct: { _ in }), sleep: { _ in })
             weakSUT = sut
             weakSearch = search
-            sut.queryChanged("milk")
-            await sut.searchTaskForTesting?.value
+            await sut.search("milk")
         }
 
         #expect(weakSUT == nil, "SearchModel should be deallocated. Potential retain cycle.")

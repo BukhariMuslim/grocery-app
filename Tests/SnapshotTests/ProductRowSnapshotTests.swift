@@ -42,4 +42,11 @@ struct ProductRowSnapshotTests {
                                              traits: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraLarge)))
     }
 }
+// The views' own preview samples are internal; tests keep their own.
+private extension ProductRowViewData {
+    static let milk = ProductRowViewData(id: "milk", name: "Whole Milk 1L", price: "€1.19", wasPrice: nil, badge: nil, thumbnailURL: nil)
+    static let longNameOffer = ProductRowViewData(id: "eggs", name: "Organic free-range large brown eggs, pack of 12",
+                                                  price: "€4.49", wasPrice: "€5.29", badge: .lowStock(count: 2), thumbnailURL: nil)
+    static let soldOut = ProductRowViewData(id: "bread", name: "Sourdough Bread", price: "€3.20", wasPrice: nil, badge: .soldOut, thumbnailURL: nil)
+}
 #endif

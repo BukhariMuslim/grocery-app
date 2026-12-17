@@ -21,8 +21,7 @@ struct SearchModelTests {
 
         sut.queryChanged("mi")
         sut.queryChanged("mil")
-        sut.queryChanged("milk")
-        await sut.searchTaskForTesting?.value
+        await sut.search("milk")
 
         #expect(search.queries == ["milk"])
         #expect(sut.phase == .results)
@@ -33,8 +32,7 @@ struct SearchModelTests {
     func paging() async {
         let search = ProductSearchSpy(pages: [.sample(count: 10, next: "p10"), .sample(count: 3, from: 10)])
         let sut = SearchModel(search: search, locale: ireland, actions: .init(selectProduct: { _ in }), sleep: { _ in })
-        sut.queryChanged("")
-        await sut.searchTaskForTesting?.value
+        await sut.search("")
 
         await sut.loadNextPage()
         await sut.loadNextPage()
@@ -47,8 +45,7 @@ struct SearchModelTests {
     @Test("Shows an offline message when the search fails offline")
     func offline() async {
         let sut = SearchModel(search: ProductSearchSpy(error: .offline), locale: ireland, actions: .init(selectProduct: { _ in }), sleep: { _ in })
-        sut.queryChanged("milk")
-        await sut.searchTaskForTesting?.value
+        await sut.search("milk")
         #expect(sut.phase == .failed(message: "You're offline."))
     }
 
@@ -217,26 +214,43 @@ struct OrderHistoryTests {
 
 @Suite("Localization")
 struct LocalizationTests {
-    static let bundles: [(String, Bundle)] = [
-        ("DesignSystem", DesignSystem.Localization.bundle),
-        ("SearchFeature", SearchFeature.Localization.bundle),
-        ("ProductDetailFeature", ProductDetailFeature.Localization.bundle),
-        ("CartFeature", CartFeature.Localization.bundle),
-        ("CheckoutFeature", CheckoutFeature.Localization.bundle),
-        ("OrderHistoryFeature", OrderHistoryFeature.Localization.bundle),
-    ]
+    /// Every module's string catalog, read from the source tree. The shipped string tables are compiled from these,
+    /// so the test needs no access to any module's bundle.
+    static let catalogs: [URL] = {
+        let sources = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Sources")
+        let modules = (try? FileManager.default.contentsOfDirectory(atPath: sources.path())) ?? []
+        return modules.sorted()
+            .map { sources.appending(path: "\($0)/Resources/Localizable.xcstrings") }
+            .filter { FileManager.default.fileExists(atPath: $0.path()) }
+    }()
 
-    @Test("Every module ships a Dutch translation of every string", arguments: bundles.map(\.0))
-    func dutch(module: String) throws {
-        let bundle = try #require(Self.bundles.first { $0.0 == module }?.1)
-        let path = try #require(bundle.path(forResource: "nl", ofType: "lproj"))
-        let dutch = try #require(Bundle(path: path))
-        let english = try #require(bundle.path(forResource: "en", ofType: "lproj").flatMap(Bundle.init(path:)))
-        let table = try #require(NSDictionary(contentsOfFile: english.path(forResource: "Localizable", ofType: "strings") ?? "") as? [String: String])
-        #expect(!table.isEmpty, "\(module) has no English strings table")
-        for key in table.keys {
-            let value = dutch.localizedString(forKey: key, value: "__missing__", table: "Localizable")
-            #expect(value != "__missing__", "\(module): \(key) has no Dutch translation")
+    private struct Catalog: Decodable {
+        struct Entry: Decodable { let localizations: [String: Localization]? }
+        struct Localization: Decodable {
+            let stringUnit: Unit?
+            let variations: [String: [String: Variation]]?   // plural: one, other, ...
+        }
+        struct Variation: Decodable { let stringUnit: Unit }
+        struct Unit: Decodable { let state: String }
+        let strings: [String: Entry]
+    }
+
+    @Test("There is a catalog to check")
+    func catalogsFound() {
+        #expect(Self.catalogs.count >= 7)
+    }
+
+    @Test("Every module's catalog has a Dutch translation of every string", arguments: catalogs)
+    func dutch(catalog: URL) throws {
+        let module = catalog.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent
+        let strings = try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: catalog)).strings
+        #expect(!strings.isEmpty, "\(module) has no strings")
+        for (key, entry) in strings {
+            let dutch = entry.localizations?["nl"]
+            let units = [dutch?.stringUnit].compactMap { $0 }
+                + (dutch?.variations?.values.flatMap { $0.values.map(\.stringUnit) } ?? [])
+            #expect(!units.isEmpty && units.allSatisfy { $0.state == "translated" }, "\(module): \(key) has no Dutch translation")
         }
     }
 }

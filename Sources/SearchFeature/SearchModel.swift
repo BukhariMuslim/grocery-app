@@ -40,14 +40,16 @@ public final class SearchModel {
         self.sleep = sleep
     }
 
-    /// The task of the latest search, so tests can await it instead of sleeping.
-    var searchTaskForTesting: Task<Void, Never>? { searchTask }
+    /// Searches for `query` and returns once its results (or error) are shown. Earlier searches are cancelled.
+    public func search(_ query: String) async {
+        queryChanged(query)
+        await searchTask?.value
+    }
 
     /// Shows all products before the customer types anything.
     public func onAppear() async {
         guard phase == .idle else { return }
-        queryChanged("")
-        await searchTask?.value
+        await search("")
     }
 
     public func queryChanged(_ query: String) {

@@ -40,12 +40,17 @@ public struct ProductRowViewData: Equatable, Identifiable, Sendable {
     }
 }
 
-struct ProductRow: View {
+/// One product in a list: image, name, price and badge. Fits the largest text sizes.
+public struct ProductRow: View {
     let data: ProductRowViewData
     @ScaledMetric(relativeTo: .body) private var imageSize: CGFloat = 56
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    var body: some View {
+    public init(data: ProductRowViewData) {
+        self.data = data
+    }
+
+    public var body: some View {
         Group {
             if typeSize.isAccessibilitySize {
                 // At accessibility sizes a row is too narrow for image, name and price side by side.

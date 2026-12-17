@@ -9,6 +9,14 @@ public struct CartLineViewData: Equatable, Identifiable, Sendable {
     public let quantity: Int
     public let quantityText: String
     public let price: String
+
+    public init(id: ProductID, name: String, quantity: Int, quantityText: String, price: String) {
+        self.id = id
+        self.name = name
+        self.quantity = quantity
+        self.quantityText = quantityText
+        self.price = price
+    }
 }
 
 /// The customer's cart. Loads from and saves to a `CartStore`; product screens add to it through `CartAdding`.
@@ -167,13 +175,20 @@ public struct CartView: View {
     }
 }
 
-struct CartLineRow: View {
+/// One cart line with its quantity stepper.
+public struct CartLineRow: View {
     let data: CartLineViewData
     let increment: () -> Void
     let decrement: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    var body: some View {
+    public init(data: CartLineViewData, increment: @escaping () -> Void, decrement: @escaping () -> Void) {
+        self.data = data
+        self.increment = increment
+        self.decrement = decrement
+    }
+
+    public var body: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading))
             : AnyLayout(HStackLayout())
