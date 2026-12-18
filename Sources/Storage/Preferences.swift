@@ -2,7 +2,8 @@ import Foundation
 import Security
 
 /// Small preferences, behind one type so keys aren't string literals across the app.
-public struct Preferences: Sendable {
+// @unchecked: the only stored value is UserDefaults, which Apple documents as thread-safe but doesn't mark Sendable.
+public struct Preferences: @unchecked Sendable {
     private let defaults: UserDefaults
 
     public init(defaults: UserDefaults = .standard) {
