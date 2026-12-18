@@ -202,6 +202,17 @@ struct OrderHistoryTests {
         #expect(rows.count == 1)
     }
 
+    @Test("Shows saved orders at once, before the network answers")
+    func savedFirst() async throws {
+        let store = OrderStoreSpy(saved: [OrderSummary(.sample)])
+        let sut = OrderHistoryModel(loader: OrderHistoryStub(.failure(.cancelled)), store: store, locale: ireland,
+                                    reorder: { _ in throw URLError(.unknown) })
+        await sut.load()   // the request never answers: the customer left
+        #expect(!sut.isShowingSavedOrders)
+        guard case .loaded(let rows) = sut.state else { Issue.record("Expected loaded"); return }
+        #expect(rows.count == 1)
+    }
+
     @Test("Says which items couldn't be reordered")
     func reorderMessage() async {
         let result = ReorderResult(cart: .sample(), skipped: ["Sourdough Bread"], reduced: [])

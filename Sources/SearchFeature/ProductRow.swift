@@ -107,3 +107,9 @@ extension ProductRowViewData {
         .environment(\.dynamicTypeSize, .accessibility3)
         .preferredColorScheme(.dark)
 }
+
+#Preview("Dutch", traits: .sizeThatFitsLayout) {
+    ProductRow(data: .longNameOffer)
+        .padding()
+        .environment(\.locale, Locale(identifier: "nl_NL"))
+}

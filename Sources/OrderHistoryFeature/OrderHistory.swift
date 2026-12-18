@@ -81,7 +81,12 @@ public final class OrderHistoryModel {
         self.reorder = reorder
     }
 
+    /// Shows the orders saved on the device at once, then replaces them with the server's.
     public func load() async {
+        if orders.isEmpty, let saved = try? await store?.recentOrders(limit: 20), !saved.isEmpty {
+            orders = saved.map { Order(id: $0.id, placedAt: $0.placedAt, lines: [], deliveryFee: $0.total, status: $0.status) }
+            publish()
+        }
         do {
             let page = try await loader.orders(cursor: nil)
             orders = page.orders
@@ -92,12 +97,10 @@ public final class OrderHistoryModel {
             await refreshLiveStatus()
         } catch LoadError.cancelled {
         } catch {
-            if let saved = try? await store?.recentOrders(limit: 20), !saved.isEmpty {
-                orders = saved.map { Order(id: $0.id, placedAt: $0.placedAt, lines: [], deliveryFee: $0.total, status: $0.status) }
-                isShowingSavedOrders = true
-                publish()
-            } else {
+            if orders.isEmpty {
                 state = .failed(message: String(localized: "Couldn't load your orders.", bundle: .module))
+            } else {
+                isShowingSavedOrders = true   // keep what's shown; say it may be out of date
             }
         }
     }
