@@ -42,6 +42,23 @@ struct SearchModelTests {
         #expect(search.cursors == [nil, "p10"])
     }
 
+    @Test("Prefetches thumbnails for the rows just below, once each, at the row's pixel size")
+    func prefetch() async {
+        let images = ImageLoaderSpy()
+        let sut = SearchModel(search: ProductSearchSpy(pages: [.sample(count: 20)]), locale: ireland,
+                              actions: .init(selectProduct: { _ in }), prefetcher: ThumbnailPrefetcher(loader: images), sleep: { _ in })
+        await sut.search("")
+
+        sut.rowAppeared("p0", thumbnailPixels: 168)
+        sut.rowAppeared("p1", thumbnailPixels: 168)
+        sut.rowAppeared("p2")                                  // no size given: nothing to prefetch
+        await images.waitForRequests(7)
+
+        #expect(await images.requests.count == 7)
+        #expect(Set(await images.requests.map(\.url.lastPathComponent)) == Set((1...7).map { "p\($0).png" }))
+        #expect(await images.requests.allSatisfy { $0.pixels == 168 })
+    }
+
     @Test("Shows an offline message when the search fails offline")
     func offline() async {
         let sut = SearchModel(search: ProductSearchSpy(error: .offline), locale: ireland, actions: .init(selectProduct: { _ in }), sleep: { _ in })
@@ -277,7 +294,8 @@ extension Product {
 extension SearchPage {
     static func sample(count: Int, from start: Int = 0, next: String? = nil) -> SearchPage {
         SearchPage(products: (start..<start + count).map {
-            Product(id: ProductID(rawValue: "p\($0)"), name: "Product \($0)", price: Money(1.00), stock: 5)
+            Product(id: ProductID(rawValue: "p\($0)"), name: "Product \($0)", price: Money(1.00), stock: 5,
+                    imageURL: URL(string: "https://images.example.com/p\($0).png"))
         }, nextCursor: next)
     }
 }
@@ -361,4 +379,18 @@ actor OrderStoreSpy: OrderStore {
     init(saved: [OrderSummary] = []) { self.saved = saved }
     func recentOrders(limit: Int) -> [OrderSummary] { Array(saved.prefix(limit)) }
     func save(_ orders: [OrderSummary]) { saved = orders }
+}
+
+actor ImageLoaderSpy: ImageLoading {
+    private(set) var requests: [(url: URL, pixels: Int)] = []
+
+    func thumbnail(for url: URL, maxPixelSize: Int) async throws -> Data {
+        requests.append((url, maxPixelSize))
+        return Data()
+    }
+
+    /// Prefetches run in their own tasks; give them a chance to arrive.
+    func waitForRequests(_ count: Int) async {
+        for _ in 0..<1_000 where requests.count < count { await Task.yield() }
+    }
 }

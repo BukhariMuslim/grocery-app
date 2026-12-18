@@ -31,12 +31,17 @@ public final class SearchModel {
     private let locale: Locale
     private let sleep: @Sendable (Duration) async throws -> Void
     private let actions: Actions
+    private let prefetcher: ThumbnailPrefetcher?
 
-    public init(search: ProductSearch, locale: Locale = .current, actions: Actions,
+    /// How many rows below the one that appeared get their thumbnails prefetched.
+    public static let prefetchWindow = 6
+
+    public init(search: ProductSearch, locale: Locale = .current, actions: Actions, prefetcher: ThumbnailPrefetcher? = nil,
                 sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.search = search
         self.locale = locale
         self.actions = actions
+        self.prefetcher = prefetcher
         self.sleep = sleep
     }
 
@@ -79,10 +84,15 @@ public final class SearchModel {
         queryChanged(query)
     }
 
-    /// Loads the next page when one of the last five rows appears.
-    public func rowAppeared(_ id: ProductID) {
-        guard let index = rows.firstIndex(where: { $0.id == id }), index >= rows.count - 5 else { return }
-        Task { await loadNextPage() }
+    /// Prefetches thumbnails for the rows just below, and loads the next page when one of the last five rows appears.
+    /// `thumbnailPixels` is the size the row's image asks for, so the prefetch fills the same cache entry.
+    public func rowAppeared(_ id: ProductID, thumbnailPixels: Int? = nil) {
+        guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
+        if let prefetcher, let thumbnailPixels {
+            let ahead = rows[(index + 1)..<min(index + 1 + Self.prefetchWindow, rows.count)]
+            prefetcher.prefetch(ahead.compactMap(\.thumbnailURL), maxPixelSize: thumbnailPixels)
+        }
+        if index >= rows.count - 5 { Task { await loadNextPage() } }
     }
 
     public func loadNextPage() async {

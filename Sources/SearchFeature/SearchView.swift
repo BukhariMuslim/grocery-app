@@ -4,6 +4,9 @@ import DesignSystem
 
 public struct SearchView: View {
     @Bindable private var model: SearchModel
+    @ScaledMetric(relativeTo: .body) private var thumbnailSize: CGFloat = 56   // the same metric ProductRow uses
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.displayScale) private var scale
 
     public init(model: SearchModel) {
         self.model = model
@@ -15,6 +18,11 @@ public struct SearchView: View {
             .searchable(text: Binding(get: { model.query }, set: { model.queryChanged($0) }),
                         prompt: Text("Search products", bundle: .module))
             .task { await model.onAppear() }
+    }
+
+    /// The pixel size ProductImage asks the loader for, so prefetched thumbnails are the ones rows use.
+    private var thumbnailPixels: Int {
+        Int(ProductRow.imageSize(thumbnailSize, typeSize: typeSize) * scale)
     }
 
     @ViewBuilder
@@ -38,7 +46,7 @@ public struct SearchView: View {
                     Button { model.didSelect(row.id) } label: { ProductRow(data: row) }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("product.\(row.id.rawValue)")
-                        .onAppear { model.rowAppeared(row.id) }
+                        .onAppear { model.rowAppeared(row.id, thumbnailPixels: thumbnailPixels) }
                 }
                 if model.isLoadingNextPage {
                     ProgressView().frame(maxWidth: .infinity)

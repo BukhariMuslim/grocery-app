@@ -145,7 +145,8 @@ public final class AppComposer {
         return SearchModel(search: TrackedProductSearch(decoratee: RemoteProductSearch(client: httpClient, baseURL: baseURL),
                                                         analytics: analytics),
                            locale: locale,
-                           actions: .init(selectProduct: { router.show(.product($0)) }))
+                           actions: .init(selectProduct: { router.show(.product($0)) }),
+                           prefetcher: ThumbnailPrefetcher(loader: imageLoader))
     }
 
     public func makeProductDetailModel(id: ProductID) -> ProductDetailModel? {

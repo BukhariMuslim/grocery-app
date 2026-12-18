@@ -50,19 +50,24 @@ public struct ProductRow: View {
         self.data = data
     }
 
+    /// The image's size in points. At accessibility sizes the image sits above the text, capped so it doesn't fill the row.
+    public static func imageSize(_ scaled: CGFloat, typeSize: DynamicTypeSize) -> CGFloat {
+        typeSize.isAccessibilitySize ? min(scaled, 96) : scaled
+    }
+
     public var body: some View {
         Group {
             if typeSize.isAccessibilitySize {
                 // At accessibility sizes a row is too narrow for image, name and price side by side.
                 VStack(alignment: .leading, spacing: 8) {
-                    ProductImage(url: data.thumbnailURL, size: min(imageSize, 96))
+                    ProductImage(url: data.thumbnailURL, size: Self.imageSize(imageSize, typeSize: typeSize))
                     Text(data.name).font(.body)
                     if let badge = data.badge { badgeView(badge) }
                     PriceLabel(price: data.price, wasPrice: data.wasPrice)
                 }
             } else {
                 HStack(spacing: 12) {
-                    ProductImage(url: data.thumbnailURL, size: imageSize)
+                    ProductImage(url: data.thumbnailURL, size: Self.imageSize(imageSize, typeSize: typeSize))
                     VStack(alignment: .leading, spacing: 4) {
                         Text(data.name).font(.body)
                         if let badge = data.badge { badgeView(badge) }
