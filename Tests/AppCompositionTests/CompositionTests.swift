@@ -132,7 +132,7 @@ struct TrackingAdapterTests {
 @MainActor
 @Suite("Product images")
 struct ThumbnailLoaderTests {
-    private let url = FakeGroceryServer.baseURL.appending(path: "images/milk.png")
+    private let url = FakeGroceryServer.baseURL.appending(path: "v1/images/milk.png")
 
     @Test("Two rows asking for the same image at once share one download")
     func sharesDownload() async throws {
