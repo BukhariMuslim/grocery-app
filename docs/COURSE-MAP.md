@@ -12,7 +12,7 @@ course.
 | 4 | UI and Presentation | `DesignSystem`, feature modules (`SearchFeature`, `ProductDetailFeature`, `CartFeature`, `CheckoutFeature`, `OrderHistoryFeature`) with English and Dutch String Catalogs, and the iOS app in `App/` (a first, small `AppComposer`) | built |
 | 5 | Testing in Swift | `DeliverySlotPolicy` (injected clock), `NotificationPermission` + `DeliveryUpdatesModel`, leak tests, snapshot tests (swift-snapshot-testing), acceptance tests and screen snapshots through `AppComposer` (`Tests/AppCompositionTests`), no `@testable` (tests use the public API), random/parallel tests, `scripts/test.sh`, `flaky.sh`, `coverage.sh` | built |
 | 6 | Composition and Design Patterns | `AppComposition` module (the app target holds only `@main`): `AppComposer` with lifetimes (app-wide, `UserScope` per customer, per-flow checkout), `Decorators` (caching, fallback, logging, tracked search), cart recommendations with `NoRecommendations`, `LegacyDeliveryTrackingAdapter`, `Route`/`Router`, deep links (`grocery://`), `FeatureFlags`, sign in and out | built |
-| 7 | Swift Concurrency and Memory | Swift 6 isolation pass, image cache actor, leak and race checks | planned |
+| 7 | Swift Concurrency and Memory | `ThumbnailLoader` shares in-flight downloads, live delivery tracking (`DeliveryTracking.updates(for:)`, `DeliveryTrackerModel`) with leak tests, `async let` on the Orders screen, `SwiftDataOrderStore` as a model actor | built |
 | 8 | Shipping iOS Apps | xcconfig files, CI scripts and workflows, logging, MetricKit | planned |
 
 ## Shared model (every course uses these exact types)
