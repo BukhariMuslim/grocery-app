@@ -7,7 +7,7 @@ System Design, Networking, Persistence, UI and Presentation, Testing in Swift, C
 Swift Concurrency and Memory, and Shipping iOS Apps. Following the courses in order ends with this code.
 
 Search products, add them to a cart, check out with a delivery slot, and see and reorder past orders.
-There's no real backend: in Debug the app talks to `FakeGroceryServer`, an in-process API with stock, orders,
+What the app does, story by story, is in [docs/SPECS.md](docs/SPECS.md). There's no real backend: in Debug the app talks to `FakeGroceryServer`, an in-process API with stock, orders,
 delivery slots and product images, so everything runs offline.
 
 ## Following along
@@ -82,4 +82,5 @@ python3 scripts/update-strings.py
 | `Sources/AppComposition` | Composition root, router, deep links, feature flags, root view |
 | `App/` | The iOS app target: only the `@main` entry, Info.plist and the Xcode project |
 
+`docs/SPECS.md` has the customer stories, scenarios and use cases, each with the tests that check it.
 `docs/COURSE-MAP.md` lists which course adds which part.
