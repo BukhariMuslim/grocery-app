@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 /// Small preferences, behind one type so keys aren't string literals across the app.
-public struct Preferences: @unchecked Sendable {
+public struct Preferences: Sendable {
     private let defaults: UserDefaults
 
     public init(defaults: UserDefaults = .standard) {

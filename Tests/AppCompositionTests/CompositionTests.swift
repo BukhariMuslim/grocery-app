@@ -128,3 +128,34 @@ struct TrackingAdapterTests {
         await #expect(throws: TrackingError.unknown) { try await sut.status(of: "A-9999") }
     }
 }
+
+@MainActor
+@Suite("Product images")
+struct ThumbnailLoaderTests {
+    private let url = FakeGroceryServer.baseURL.appending(path: "images/milk.png")
+
+    @Test("Two rows asking for the same image at once share one download")
+    func sharesDownload() async throws {
+        let server = FakeGroceryServer(latency: .milliseconds(100))
+        let loader = AppComposer(httpClient: server, baseURL: FakeGroceryServer.baseURL).imageLoader
+
+        async let first = loader.thumbnail(for: url, maxPixelSize: 96)
+        async let second = loader.thumbnail(for: url, maxPixelSize: 96)
+        let images = try await [first, second]
+
+        #expect(images[0] == images[1])
+        #expect(server.requests.count == 1)
+    }
+
+    @Test("A failed download isn't kept: the next request tries again")
+    func retriesAfterFailure() async throws {
+        let server = FakeGroceryServer(scenario: .offline, latency: .zero)
+        let loader = AppComposer(httpClient: server, baseURL: FakeGroceryServer.baseURL).imageLoader
+
+        await #expect(throws: URLError.self) { try await loader.thumbnail(for: url, maxPixelSize: 96) }
+        server.scenario = .normal
+        _ = try await loader.thumbnail(for: url, maxPixelSize: 96)
+
+        #expect(server.requests.count == 2)
+    }
+}
