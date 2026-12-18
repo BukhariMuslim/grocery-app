@@ -29,8 +29,11 @@ if [ ! -d Tests ]; then
   echo "No test targets yet."
 else
 # Build the app even if tests fail, so one run reports everything; fail at the end.
+# Xcode names the package's scheme GroceryKit-Package when it has several products, GroceryKit when it has one.
+SCHEME=GroceryKit-Package
+grep -q 'library(name: "FakeGroceryAPI"' Package.swift || SCHEME=GroceryKit
 xcodebuild test \
-  -scheme GroceryKit-Package \
+  -scheme "$SCHEME" \
   -destination "$DESTINATION" \
   -derivedDataPath "$DERIVED" \
   -clonedSourcePackagesDirPath "$SPM_DIR" \
