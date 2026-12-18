@@ -3,7 +3,7 @@ import CoreModels
 
 /// Sends a cart to be placed as an order. Owned by checkout; the API module conforms to it.
 public protocol OrderSubmitting: Sendable {
-    func submit(_ cart: Cart, slot: DeliverySlotID) async throws -> Order
+    func submit(_ cart: Cart, slot: DeliverySlotID, delivery: any DeliveryOption) async throws -> Order
 }
 
 public protocol AnalyticsTracking: Sendable {
@@ -32,10 +32,10 @@ public struct PlaceOrderUseCase: Sendable {
         self.analytics = analytics
     }
 
-    public func execute(_ cart: Cart, slot: DeliverySlotID?) async throws -> Order {
+    public func execute(_ cart: Cart, slot: DeliverySlotID?, delivery: any DeliveryOption) async throws -> Order {
         guard !cart.isEmpty else { throw CheckoutError.emptyCart }
         guard let slot else { throw CheckoutError.noDeliverySlot }
-        let order = try await orders.submit(cart, slot: slot)
+        let order = try await orders.submit(cart, slot: slot, delivery: delivery)
         analytics.track("order_placed")
         return order
     }

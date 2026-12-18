@@ -122,6 +122,21 @@ struct SwiftDataOrderStoreTests {
         #expect(orders.count == 1)
         #expect(orders.first?.status == .unknown("substituted"))
     }
+
+    @Test("Each customer's file keeps their own orders")
+    func perCustomer() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func store(_ customer: String) throws -> SwiftDataOrderStore {
+            SwiftDataOrderStore(modelContainer: try SwiftDataOrderStore.makeContainer(url: folder.appending(path: "orders-\(customer).store")))
+        }
+
+        try await store("ann").save([summary("A-1", day: 1)])
+
+        #expect(try await store("bob").recentOrders(limit: 10).isEmpty)
+        #expect(try await store("ann").recentOrders(limit: 10).map(\.id) == ["A-1"])
+    }
 }
 
 @Suite("Catalogue cache")

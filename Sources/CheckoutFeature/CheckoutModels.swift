@@ -8,6 +8,7 @@ import Checkout
 @Observable
 public final class CheckoutSession {
     public var slot: DeliverySlot?
+    public var delivery: any DeliveryOption = StandardDelivery()
     public var paymentMethod: PaymentChoice?
     public var discountCode: DiscountCode?
 
@@ -25,28 +26,40 @@ public enum PaymentChoice: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// The delivery slot section.
+/// The delivery section: standard or express, and the slot.
 @MainActor
 @Observable
 public final class SlotPickerModel {
+    public let deliveryOptions: [any DeliveryOption] = [StandardDelivery(), ExpressDelivery()]
     public private(set) var days: [(day: String, slots: [DeliverySlot])] = []
     public private(set) var errorMessage: String?
     private let session: CheckoutSession
     private let loader: DeliverySlotLoading
+    private let policy: DeliverySlotPolicy
+    private let itemsTotal: () -> Money
     private let postcode: String
     private let locale: Locale
     private let timeZone: TimeZone
 
-    public init(session: CheckoutSession, loader: DeliverySlotLoading, postcode: String,
+    public init(session: CheckoutSession, loader: DeliverySlotLoading, policy: DeliverySlotPolicy,
+                itemsTotal: @escaping () -> Money, postcode: String,
                 locale: Locale = .current, timeZone: TimeZone = TimeZone(identifier: "Europe/Amsterdam")!) {
         self.session = session
         self.loader = loader
+        self.policy = policy
+        self.itemsTotal = itemsTotal
         self.postcode = postcode
         self.locale = locale
         self.timeZone = timeZone
     }
 
     public var selected: DeliverySlot? { session.slot }
+    public var selectedDelivery: any DeliveryOption { session.delivery }
+
+    public func select(_ delivery: any DeliveryOption) { session.delivery = delivery }
+
+    /// Available, in the future, and not same-day after the cutoff.
+    public func isBookable(_ slot: DeliverySlot) -> Bool { policy.isBookable(slot) }
 
     public func onAppear() async {
         do {
@@ -63,7 +76,7 @@ public final class SlotPickerModel {
     }
 
     public func select(_ slot: DeliverySlot) {
-        guard slot.isAvailable else { return }
+        guard isBookable(slot) else { return }
         session.slot = slot
     }
 
@@ -75,8 +88,9 @@ public final class SlotPickerModel {
         return "\(slot.start.formatted(style))–\(slot.end.formatted(style))"
     }
 
+    /// What this slot costs with the chosen option and the current cart.
     public func feeText(_ slot: DeliverySlot) -> String {
-        slot.fee.formatted(locale: locale)
+        session.delivery.fee(for: itemsTotal(), slotFee: slot.fee).formatted(locale: locale)
     }
 }
 
@@ -166,7 +180,12 @@ public final class CheckoutModel {
     }
 
     public var itemsTotalText: String { cart().total.formatted(locale: locale) }
-    public var deliveryText: String { (session.slot?.fee ?? .zero).formatted(locale: locale) }
+    public var deliveryText: String { deliveryFee.formatted(locale: locale) }
+
+    /// The same rule the server charges by: the option's fee for this slot and these items, before any discount.
+    private var deliveryFee: Money {
+        session.slot.map { session.delivery.fee(for: cart().total, slotFee: $0.fee) } ?? .zero
+    }
 
     public var discountText: String? {
         guard let code = session.discountCode, let discounted = try? policy.apply(code, to: cart().total) else { return nil }
@@ -176,14 +195,14 @@ public final class CheckoutModel {
     public var totalText: String {
         var items = cart().total
         if let code = session.discountCode, let discounted = try? policy.apply(code, to: items) { items = discounted }
-        return (items + (session.slot?.fee ?? .zero)).formatted(locale: locale)
+        return (items + deliveryFee).formatted(locale: locale)
     }
 
     public func placeOrderTapped() async {
         isPlacingOrder = true
         defer { isPlacingOrder = false }
         do {
-            let order = try await placeOrder.execute(cart(), slot: session.slot?.id)
+            let order = try await placeOrder.execute(cart(), slot: session.slot?.id, delivery: session.delivery)
             errorMessage = nil
             await onPlaced(order)
         } catch CheckoutError.outOfStock(let ids) {

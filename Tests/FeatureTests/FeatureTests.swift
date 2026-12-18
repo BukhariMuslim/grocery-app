@@ -147,7 +147,9 @@ struct CheckoutModelTests {
         let codes = ["WELCOME10": DiscountCode.percent(10, expires: now.addingTimeInterval(86_400), minimumSpend: Money(20))]
         let sut = CheckoutModel(
             session: session,
-            slot: SlotPickerModel(session: session, loader: SlotLoaderStub(), postcode: "1011 AB", locale: ireland),
+            slot: SlotPickerModel(session: session, loader: SlotLoaderStub(),
+                                  policy: DeliverySlotPolicy(now: { now }, calendar: DeliverySlotPolicy.storeCalendar()),
+                                  itemsTotal: { cart.total }, postcode: "1011 AB", locale: ireland),
             payment: PaymentPickerModel(session: session),
             promo: PromoCodeModel(session: session, policy: policy, codes: codes, itemsTotal: { cart.total }),
             placeOrder: PlaceOrderUseCase(orders: orders), policy: policy, cart: { cart }, locale: ireland,
@@ -172,6 +174,34 @@ struct CheckoutModelTests {
         sut.promo.apply()
         #expect(sut.discountText == "−€4.00")
         #expect(sut.totalText == "€39.99")          // 40 − 4 + 3.99
+    }
+
+    @Test("Standard delivery is free over €50; express is always €9.99")
+    func deliveryOptions() {
+        let (sut, session, _) = makeSUT(cart: .sample(total: 60), orders: OrderSubmitterStub())
+        session.slot = .sample                      // €3.99
+        #expect(sut.deliveryText == "€0.00")
+        #expect(sut.slot.feeText(.sample) == "€0.00")
+        #expect(sut.totalText == "€60.00")
+
+        sut.slot.select(ExpressDelivery())
+        #expect(sut.deliveryText == "€9.99")
+        #expect(sut.totalText == "€69.99")
+    }
+
+    @Test("Same-day slots can't be chosen after 14:00 store time")
+    func sameDayCutoff() {
+        let afterCutoff = Date(timeIntervalSince1970: 1_800_019_800)             // 14:30 in Amsterdam
+        let (sut, session, _) = makeSUT(cart: .sample(), orders: OrderSubmitterStub(), now: afterCutoff)
+        let tonight = DeliverySlot(id: "today-18", start: Date(timeIntervalSince1970: 1_800_028_800),
+                                   end: Date(timeIntervalSince1970: 1_800_036_000), fee: Money(4.99))
+        let tomorrow = DeliverySlot(id: "tomorrow-08", start: Date(timeIntervalSince1970: 1_800_086_400),
+                                    end: Date(timeIntervalSince1970: 1_800_093_600), fee: Money(3.99))
+
+        sut.slot.select(tonight)
+        #expect(session.slot == nil)
+        sut.slot.select(tomorrow)
+        #expect(session.slot == tomorrow)
     }
 
     @Test("Explains which items ran out")
@@ -357,7 +387,7 @@ struct SlotLoaderStub: DeliverySlotLoading {
 
 struct OrderSubmitterStub: OrderSubmitting {
     var error: Error?
-    func submit(_ cart: Cart, slot: DeliverySlotID) async throws -> Order {
+    func submit(_ cart: Cart, slot: DeliverySlotID, delivery: any DeliveryOption) async throws -> Order {
         if let error { throw error }
         return Order(id: "A-1001", placedAt: .distantPast, lines: cart.lines, slotID: slot)
     }

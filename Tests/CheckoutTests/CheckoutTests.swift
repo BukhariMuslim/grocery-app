@@ -5,18 +5,19 @@ import Checkout
 
 @Suite("Delivery options")
 struct DeliveryOptionTests {
-    @Test("Standard delivery is free over €50", arguments: [
+    @Test("Standard delivery costs the slot's fee, free over €50", arguments: [
         (Money(50), Money(4.99)),
         (Money(50.01), Money.zero),
         (Money(10), Money(4.99)),
     ])
     func standard(itemsTotal: Money, expected: Money) {
-        #expect(StandardDelivery().fee(for: itemsTotal) == expected)
+        #expect(StandardDelivery().fee(for: itemsTotal, slotFee: Money(4.99)) == expected)
     }
 
     @Test("Express delivery is always €9.99")
     func express() {
-        #expect(ExpressDelivery().fee(for: Money(200)) == Money(9.99))
+        #expect(ExpressDelivery().fee(for: Money(200), slotFee: Money(3.99)) == Money(9.99))
+        #expect(ExpressDelivery().fee(for: Money(10), slotFee: Money(3.99)) == Money(9.99))
     }
 }
 
@@ -28,7 +29,7 @@ struct PlaceOrderTests {
         let analytics = AnalyticsSpy()
         let sut = PlaceOrderUseCase(orders: orders, analytics: analytics)
 
-        let order = try await sut.execute(.sample(), slot: "slot-1")
+        let order = try await sut.execute(.sample(), slot: "slot-1", delivery: StandardDelivery())
 
         #expect(order.id == "A-1001")
         #expect(orders.submitted.map(\.slot) == ["slot-1"])
@@ -39,7 +40,7 @@ struct PlaceOrderTests {
     func emptyCart() async {
         let orders = OrderSubmitterSpy()
         await #expect(throws: CheckoutError.emptyCart) {
-            try await PlaceOrderUseCase(orders: orders).execute(Cart(), slot: "slot-1")
+            try await PlaceOrderUseCase(orders: orders).execute(Cart(), slot: "slot-1", delivery: StandardDelivery())
         }
         #expect(orders.submitted.isEmpty)
     }
@@ -47,7 +48,7 @@ struct PlaceOrderTests {
     @Test("Rejects a missing delivery slot")
     func noSlot() async {
         await #expect(throws: CheckoutError.noDeliverySlot) {
-            try await PlaceOrderUseCase(orders: OrderSubmitterSpy()).execute(.sample(), slot: nil)
+            try await PlaceOrderUseCase(orders: OrderSubmitterSpy()).execute(.sample(), slot: nil, delivery: StandardDelivery())
         }
     }
 }
@@ -148,7 +149,7 @@ private extension Cart {
 private final class OrderSubmitterSpy: OrderSubmitting, @unchecked Sendable {
     private(set) var submitted: [(cart: Cart, slot: DeliverySlotID)] = []
 
-    func submit(_ cart: Cart, slot: DeliverySlotID) async throws -> Order {
+    func submit(_ cart: Cart, slot: DeliverySlotID, delivery: any DeliveryOption) async throws -> Order {
         submitted.append((cart, slot))
         return Order(id: "A-1001", placedAt: .distantPast, lines: cart.lines, slotID: slot)
     }

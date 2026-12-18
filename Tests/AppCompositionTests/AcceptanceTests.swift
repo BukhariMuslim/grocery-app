@@ -53,7 +53,7 @@ struct AcceptanceTests {
 
         let checkout = try #require(composer.makeCheckoutModel())
         await checkout.slot.onAppear()
-        let slot = try #require(checkout.slot.days.flatMap(\.slots).first { $0.isAvailable })
+        let slot = try #require(checkout.slot.days.flatMap(\.slots).first { checkout.slot.isBookable($0) })
         checkout.slot.select(slot)
         checkout.payment.select(.payOnDelivery)
         await checkout.placeOrderTapped()

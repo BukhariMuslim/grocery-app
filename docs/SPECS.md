@@ -174,19 +174,27 @@ Checked by:
 
 **Scenario: the slots on offer**
 Given the customer opens checkout
-Then the app offers slots for the next 7 days, starting tomorrow, 4 a day, each with its own fee
-And slots that are full can't be chosen
+Then the app offers slots for 7 days, starting today, 4 a day, each with its own fee
+And a slot can be chosen only if it isn't full, hasn't started, and isn't a same-day slot chosen after 14:00 store time
 
 Checked by:
 - `GroceryAPIContractTests › Grocery API contract › Delivery slots cover the next 7 days, 4 a day`
+- `FeatureTests › Checkout › Same-day slots can't be chosen after 14:00 store time`
+- `DeliverySlotPolicyTests › Delivery slot policy` (all three tests)
 
 **Scenario: the total**
 Given the customer has chosen a slot
-Then the total is the items, minus any discount, plus the chosen slot's fee
+Then the total is the items, minus any discount, plus the delivery fee
+And standard delivery costs the slot's fee, and is free when the items come to more than €50
+And express delivery costs €9.99, whatever the slot and the total
+And the server charges the same delivery fee the customer saw
 And the code `WELCOME10` takes 10% off items worth €20 or more, until it expires
 
 Checked by:
 - `FeatureTests › Checkout › Totals include the slot fee and the discount`
+- `FeatureTests › Checkout › Standard delivery is free over €50; express is always €9.99`
+- `CheckoutTests › Delivery options` (both tests)
+- `GroceryAPIContractTests › Grocery API contract › Charges the delivery fee checkout shows`
 - `CheckoutTests › Applying a discount code` (all three tests)
 
 **Scenario: place the order**
@@ -306,12 +314,13 @@ Checked by:
 Given a customer is signed in, with items in the cart
 When they sign out
 Then their cart and token are released, and navigation goes back to the start
-And the next customer gets their own cart file
+And the next customer gets their own cart file and their own saved orders
 And each checkout starts fresh, with nothing chosen in an earlier one
 
 Checked by:
 - `CompositionTests › Composition root › Signing out releases the customer's cart and resets navigation`
 - `CompositionTests › Composition root › Each checkout gets a new session`
+- `StorageTests › SwiftDataOrderStore › Each customer's file keeps their own orders`
 
 **Scenario: come back later**
 Given a customer signed in and closed the app
@@ -394,11 +403,11 @@ Sad paths:
 
 ### Place an order
 
-Data: the cart, the chosen delivery slot, the payment method, an idempotency key made once per checkout.
+Data: the cart, the chosen delivery slot, standard or express, the payment method, an idempotency key made once per checkout.
 
 Happy path:
 1. Check the cart isn't empty and a slot is chosen.
-2. Send the order with the customer's token and the idempotency key.
+2. Send the order, with standard or express, the customer's token and the idempotency key.
 3. Empty the cart, track the order in analytics, and show the confirmation.
 
 Sad paths:
@@ -441,14 +450,15 @@ Sad paths:
 
 ## Found while writing these specs
 
-Rules where the app, the server and the domain code disagree. Each needs a decision, then a scenario, a test and a fix.
+Fixed:
 
-- **Free delivery over €50.** The fake server charges no delivery fee when the items come to more than €50, but
-  checkout shows and totals the slot's fee anyway. The customer sees a higher total than they're charged.
-- **Delivery options aren't used.** `Checkout` has `StandardDelivery` (free over €50, otherwise €4.99) and
-  `ExpressDelivery` (€9.99), with tests, but checkout charges the slot's own fee (€3.99 or €4.99) and never asks
-  for an option.
-- **The same-day cutoff isn't used.** `DeliverySlotPolicy` (no same-day booking after 14:00 store time) is tested,
-  but the server only offers slots from tomorrow and checkout doesn't apply the policy.
-- **Saved orders are shared on the device.** Each customer gets their own cart file, but the saved-orders store
-  isn't per customer, so after a sign-out the next customer could see the previous customer's saved orders offline.
+- The server waived the delivery fee over €50 but checkout still showed it. Both now use the rule above.
+- Standard and express delivery were defined but never offered. Checkout now offers both, and sends the choice.
+- The same-day cutoff was defined but never applied. The server now offers today's slots, and checkout applies it.
+- Saved orders were shared by everyone on the device. Each customer now has their own file.
+
+Still open:
+
+- **The discount isn't sent with the order.** Checkout shows the discounted total, but the order the server
+  places, and the order history, have the full price.
+- **The server doesn't check the slot.** It accepts a full, past or same-day-after-cutoff slot; only the app stops it.

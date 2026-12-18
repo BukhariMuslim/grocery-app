@@ -111,9 +111,10 @@ public final class RemoteOrderSubmitter: OrderSubmitting {
         self.makeIdempotencyKey = makeIdempotencyKey
     }
 
-    public func submit(_ cart: Cart, slot: DeliverySlotID) async throws -> Order {
+    public func submit(_ cart: Cart, slot: DeliverySlotID, delivery: any DeliveryOption) async throws -> Order {
         let body = PlaceOrderRequestDTO(
             slotID: slot.rawValue,
+            delivery: delivery.id,
             lines: cart.lines.map { .init(productID: $0.productID.rawValue, quantity: $0.quantity) }
         )
         let data = try GroceryJSON.encoder().encode(body)

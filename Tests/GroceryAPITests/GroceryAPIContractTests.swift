@@ -70,7 +70,7 @@ struct GroceryAPIContractTests {
     func placeOrder() async throws {
         var cart = Cart()
         try cart.add("eggs", name: "Eggs", price: Money(4.49), quantity: 2)
-        let order = try await RemoteOrderSubmitter(client: server, baseURL: baseURL).submit(cart, slot: "2026-12-18-10")
+        let order = try await RemoteOrderSubmitter(client: server, baseURL: baseURL).submit(cart, slot: "2026-12-18-10", delivery: StandardDelivery())
 
         #expect(order.id == "A-1001")
         #expect(order.lines.map(\.quantity) == [2])
@@ -78,13 +78,30 @@ struct GroceryAPIContractTests {
         #expect(try await RemoteOrderHistory(client: server, baseURL: baseURL).orders(cursor: nil).orders.first?.id == "A-1001")
     }
 
+    @Test("Charges the delivery fee checkout shows", arguments: [
+        (1, "standard"),        // €4.49: the slot's fee
+        (12, "standard"),       // €53.88: free over €50
+        (12, "express"),        // always €9.99
+    ])
+    func deliveryFee(eggs: Int, delivery: String) async throws {
+        server.setStock(20, for: "eggs")
+        let slot = try #require(try await RemoteDeliverySlotLoader(client: server, baseURL: baseURL).slots(for: "1011 AB").first)
+        let option: any DeliveryOption = delivery == "express" ? ExpressDelivery() : StandardDelivery()
+        var cart = Cart()
+        try cart.add("eggs", name: "Eggs", price: Money(4.49), quantity: eggs)
+
+        let order = try await RemoteOrderSubmitter(client: server, baseURL: baseURL).submit(cart, slot: slot.id, delivery: option)
+
+        #expect(order.deliveryFee == option.fee(for: order.itemsTotal, slotFee: slot.fee))
+    }
+
     @Test("Sending the same order twice with one key places it once")
     func idempotent() async throws {
         var cart = Cart()
         try cart.add("milk", name: "Milk", price: Money(1.19))
         let submitter = RemoteOrderSubmitter(client: server, baseURL: baseURL, makeIdempotencyKey: { "same-key" })
-        let first = try await submitter.submit(cart, slot: "2026-12-18-10")
-        let second = try await submitter.submit(cart, slot: "2026-12-18-10")
+        let first = try await submitter.submit(cart, slot: "2026-12-18-10", delivery: StandardDelivery())
+        let second = try await submitter.submit(cart, slot: "2026-12-18-10", delivery: StandardDelivery())
         #expect(first.id == second.id)
     }
 
@@ -93,7 +110,7 @@ struct GroceryAPIContractTests {
         var cart = Cart()
         try cart.add("eggs", name: "Eggs", price: Money(4.49), quantity: 3)
         await #expect(throws: CheckoutError.outOfStock(["eggs"])) {
-            try await RemoteOrderSubmitter(client: server, baseURL: baseURL).submit(cart, slot: "2026-12-18-10")
+            try await RemoteOrderSubmitter(client: server, baseURL: baseURL).submit(cart, slot: "2026-12-18-10", delivery: StandardDelivery())
         }
     }
 

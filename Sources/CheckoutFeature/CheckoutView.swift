@@ -54,6 +54,16 @@ struct SlotPickerSection: View {
 
     var body: some View {
         Section(String(localized: "Delivery slot", bundle: .module)) {
+            Picker(String(localized: "Delivery", bundle: .module), selection: Binding(
+                get: { model.selectedDelivery.id },
+                set: { id in model.deliveryOptions.first { $0.id == id }.map { model.select($0) } })) {
+                ForEach(model.deliveryOptions, id: \.id) { option in
+                    // Names come from the Checkout module; this catalog translates them.
+                    Text(String(localized: String.LocalizationValue(option.name), bundle: .module)).tag(option.id)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("checkout.delivery")
             if let error = model.errorMessage {
                 Text(error).foregroundStyle(.red)
             }
@@ -72,7 +82,7 @@ struct SlotPickerSection: View {
                                     .background(model.selected == slot ? Color.accentColor.opacity(0.2) : Color.clear,
                                                 in: RoundedRectangle(cornerRadius: 8))
                                 }
-                                .disabled(!slot.isAvailable)
+                                .disabled(!model.isBookable(slot))
                                 .accessibilityIdentifier("slot.\(slot.id.rawValue)")
                             }
                         }

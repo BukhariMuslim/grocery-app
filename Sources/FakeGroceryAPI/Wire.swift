@@ -96,9 +96,10 @@ struct PlaceOrderRequestDTO: Codable {
         }
     }
     let slotID: String
+    let delivery: String?           // older apps don't send it: standard
     let lines: [Line]
     enum CodingKeys: String, CodingKey {
-        case lines
+        case lines, delivery
         case slotID = "slot_id"
     }
 }

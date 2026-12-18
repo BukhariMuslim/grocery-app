@@ -52,8 +52,17 @@ public actor SwiftDataOrderStore: OrderStore {
 
     /// The app's container. `inMemory` for tests and previews.
     public static func makeContainer(inMemory: Bool = false) throws -> ModelContainer {
+        try makeContainer(ModelConfiguration(isStoredInMemoryOnly: inMemory))
+    }
+
+    /// A store in its own file, such as one per customer, so nobody sees another customer's orders.
+    public static func makeContainer(url: URL) throws -> ModelContainer {
+        try makeContainer(ModelConfiguration(url: url))
+    }
+
+    private static func makeContainer(_ configuration: ModelConfiguration) throws -> ModelContainer {
         try ModelContainer(for: Schema(versionedSchema: OrderSchemaV1.self), migrationPlan: OrderMigrationPlan.self,
-                           configurations: ModelConfiguration(isStoredInMemoryOnly: inMemory))
+                           configurations: configuration)
     }
 }
 

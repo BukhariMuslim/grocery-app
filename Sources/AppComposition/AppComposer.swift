@@ -90,8 +90,11 @@ public final class AppComposer {
                 if resetState { try? FileManager.default.removeItem(at: url) }
                 return FileCartStore(fileURL: url)
             },
-            makeOrderStore: { _ in
-                (try? SwiftDataOrderStore.makeContainer(inMemory: resetState)).map { SwiftDataOrderStore(modelContainer: $0) }
+            makeOrderStore: { customer in
+                let url = URL.applicationSupportDirectory.appending(path: "orders-\(customer.rawValue).store")
+                let container = resetState ? try? SwiftDataOrderStore.makeContainer(inMemory: true)
+                                           : try? SwiftDataOrderStore.makeContainer(url: url)
+                return container.map { SwiftDataOrderStore(modelContainer: $0) }
             },
             tokenStore: tokenStore, tracking: tracking, analytics: LoggerAnalytics(),
             flags: FeatureFlags(arguments: arguments), locale: locale)
@@ -164,7 +167,8 @@ public final class AppComposer {
         return CheckoutModel(
             session: session,
             slot: SlotPickerModel(session: session, loader: RemoteDeliverySlotLoader(client: httpClient, baseURL: baseURL),
-                                  postcode: "1011 AB", locale: locale),
+                                  policy: DeliverySlotPolicy(now: now, calendar: DeliverySlotPolicy.storeCalendar()),
+                                  itemsTotal: { cart.cart.total }, postcode: "1011 AB", locale: locale),
             payment: PaymentPickerModel(session: session),
             promo: PromoCodeModel(session: session, policy: policy, codes: codes, itemsTotal: { cart.cart.total }),
             placeOrder: PlaceOrderUseCase(orders: RemoteOrderSubmitter(client: scope.authenticatedClient, baseURL: baseURL),

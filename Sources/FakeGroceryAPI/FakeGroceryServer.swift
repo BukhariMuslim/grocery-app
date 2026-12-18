@@ -141,7 +141,7 @@ public final class FakeGroceryServer: HTTPClient, @unchecked Sendable {
         calendar.timeZone = TimeZone(identifier: "Europe/Amsterdam")!
         let today = calendar.startOfDay(for: now())
         let windows = [(8, 399), (10, 499), (14, 399), (18, 499)]
-        return (1...7).flatMap { day -> [DeliverySlotDTO] in
+        return (0..<7).flatMap { day -> [DeliverySlotDTO] in   // today too: the app hides slots past the cutoff
             let date = calendar.date(byAdding: .day, value: day, to: today)!
             return windows.enumerated().map { index, window in
                 let start = calendar.date(byAdding: .hour, value: window.0, to: date)!
@@ -151,6 +151,12 @@ public final class FakeGroceryServer: HTTPClient, @unchecked Sendable {
                                        available: (day + index) % 5 != 0)
             }
         }
+    }
+
+    /// Express is €9.99; standard is the slot's fee, free over €50. The app shows the same rule from `Checkout`.
+    private static func deliveryFeeMinor(_ delivery: String?, _ itemsTotalMinor: Int, _ slotFeeMinor: Int) -> Int {
+        if delivery == "express" { return 999 }
+        return itemsTotalMinor > 5000 ? 0 : slotFeeMinor
     }
 
     private func placeOrder(_ request: URLRequest) -> (Data, HTTPURLResponse) {
@@ -175,7 +181,7 @@ public final class FakeGroceryServer: HTTPClient, @unchecked Sendable {
             }
             let itemsTotal = lines.reduce(0) { $0 + $1.unitPriceMinor * $1.quantity }
             let placed = OrderDTO(id: "A-\(state.nextOrderNumber)", placedAt: now(), status: "placed",
-                                  currency: "EUR", deliveryFeeMinor: itemsTotal > 5000 ? 0 : slotFee,
+                                  currency: "EUR", deliveryFeeMinor: Self.deliveryFeeMinor(order.delivery, itemsTotal, slotFee),
                                   slotID: order.slotID, lines: lines)
             state.nextOrderNumber += 1
             state.orders.insert(placed, at: 0)

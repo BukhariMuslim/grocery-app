@@ -100,6 +100,17 @@
         }
       }
     },
+    "Express": {
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Express"
+          }
+        }
+      }
+    },
     "Gift card": {
       "extractionState": "manual",
       "localizations": {
@@ -184,6 +195,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Besteed minimaal %@ om deze code te gebruiken."
+          }
+        }
+      }
+    },
+    "Standard": {
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standaard"
           }
         }
       }
