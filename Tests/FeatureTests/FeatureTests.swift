@@ -42,7 +42,7 @@ struct SearchModelTests {
         #expect(search.cursors == [nil, "p10"])
     }
 
-    @Test("Prefetches thumbnails for the rows just below, once each, at the row's pixel size")
+    @Test("Prefetches thumbnails for the rows just below, once each, at the row's pixel size", .timeLimit(.minutes(1)))
     func prefetch() async {
         let images = ImageLoaderSpy()
         let sut = SearchModel(search: ProductSearchSpy(pages: [.sample(count: 20)]), locale: ireland,
@@ -384,13 +384,21 @@ actor OrderStoreSpy: OrderStore {
 actor ImageLoaderSpy: ImageLoading {
     private(set) var requests: [(url: URL, pixels: Int)] = []
 
+    private var waiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
+
     func thumbnail(for url: URL, maxPixelSize: Int) async throws -> Data {
         requests.append((url, maxPixelSize))
+        waiters.removeAll { waiter in
+            guard requests.count >= waiter.count else { return false }
+            waiter.continuation.resume()
+            return true
+        }
         return Data()
     }
 
-    /// Prefetches run in their own tasks; give them a chance to arrive.
+    /// Prefetches run in their own tasks, which may start late on a busy machine: wait until they arrive.
     func waitForRequests(_ count: Int) async {
-        for _ in 0..<1_000 where requests.count < count { await Task.yield() }
+        guard requests.count < count else { return }
+        await withCheckedContinuation { waiters.append((count, $0)) }
     }
 }
