@@ -24,6 +24,10 @@ for f in failures:
 ' || echo "Couldn't read failures from $1"
 }
 
+# Early checkpoints have no tests or no app yet; run what exists.
+if [ ! -d Tests ]; then
+  echo "No test targets yet."
+else
 # Build the app even if tests fail, so one run reports everything; fail at the end.
 xcodebuild test \
   -scheme GroceryKit-Package \
@@ -33,12 +37,17 @@ xcodebuild test \
   -parallel-testing-enabled YES \
   -enableCodeCoverage YES \
   -resultBundlePath "$PACKAGE_RESULT" || { status=1; print_failures "$PACKAGE_RESULT"; }
+fi
 
+if [ ! -d App ]; then
+  echo "No app target yet."
+else
 xcodebuild build \
   -project App/GroceryApp.xcodeproj \
   -scheme GroceryApp \
   -destination "$DESTINATION" \
   -derivedDataPath "$DERIVED" \
   -clonedSourcePackagesDirPath "$SPM_DIR" || status=1
+fi
 
 exit $status

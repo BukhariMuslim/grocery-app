@@ -32,7 +32,7 @@ jobs:
           restore-keys: spm-${{ runner.os }}-
 
       - name: Package tests on macOS (fast compile and logic check)
-        run: swift test --parallel
+        run: if [ -d Tests ]; then swift test --parallel; else echo "No test targets yet."; fi
 
       - name: All tests on the iOS simulator, then build the app
         run: scripts/test.sh
