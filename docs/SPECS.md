@@ -189,6 +189,7 @@ And standard delivery costs the slot's fee, and is free when the items come to m
 And express delivery costs €9.99, whatever the slot and the total
 And the server charges the same delivery fee the customer saw
 And the code `WELCOME10` takes 10% off items worth €20 or more, until it expires
+And the server takes off the same discount, so the order and the order history show the price the customer saw
 
 Checked by:
 - `FeatureTests › Checkout › Totals include the slot fee and the discount`
@@ -196,6 +197,8 @@ Checked by:
 - `CheckoutTests › Delivery options` (both tests)
 - `GroceryAPIContractTests › Grocery API contract › Charges the delivery fee checkout shows`
 - `CheckoutTests › Applying a discount code` (all three tests)
+- `FeatureTests › Checkout › Sends the applied code with the order`
+- `GroceryAPIContractTests › Grocery API contract › Charges the discount checkout shows, and the total takes it off`
 
 **Scenario: place the order**
 Given the customer has chosen a slot and a payment method
@@ -217,6 +220,20 @@ Then the order isn't placed, and the app names the products that ran out
 Checked by:
 - `GroceryAPIContractTests › Grocery API contract › Ordering more than is in stock fails with the products that ran out`
 - `FeatureTests › Checkout › Explains which items ran out`
+
+**Scenario: the slot or the code stopped being valid**
+Given the customer chose a slot or applied a code
+And by the time they place the order the slot is full, has started or is past the same-day cutoff, or the server won't accept the code
+When they place the order
+Then the order isn't placed
+And a refused slot is cleared so they choose another, with the slots reloaded
+And a refused code is removed, so the total they see is the one they'll pay
+
+Checked by:
+- `GroceryAPIContractTests › Grocery API contract › Refuses a slot that's full, has started, or is same-day after 14:00`
+- `GroceryAPIContractTests › Grocery API contract › Refuses a code it doesn't know, or one under its minimum spend`
+- `FeatureTests › Checkout › A slot the server refuses is cleared, so the customer picks another`
+- `FeatureTests › Checkout › A code the server refuses is removed, and the total no longer takes it off`
 
 **Scenario: the same order sent twice**
 Given the connection drops after the order was sent
@@ -403,17 +420,20 @@ Sad paths:
 
 ### Place an order
 
-Data: the cart, the chosen delivery slot, standard or express, the payment method, an idempotency key made once per checkout.
+Data: the cart, the chosen delivery slot, standard or express, the applied discount code, the payment method, an idempotency key made once per checkout.
 
 Happy path:
 1. Check the cart isn't empty and a slot is chosen.
-2. Send the order, with standard or express, the customer's token and the idempotency key.
+2. Send the order, with standard or express, the discount code, the customer's token and the idempotency key.
+   The server checks the slot and the code again, and charges the same delivery fee and discount.
 3. Empty the cart, track the order in analytics, and show the confirmation.
 
 Sad paths:
 - Empty cart or no slot: don't send anything.
 - Products ran out: "Not enough in stock: …. Update your cart and try again." Keep the cart.
 - The server is unavailable (503): retry with backoff, with the same key, so the order is placed once.
+- The slot is no longer bookable: "That delivery slot is no longer available. Choose another one." Clear the slot and reload the slots.
+- The server refuses the code: "That code can't be used on this order, so it was removed. Check the total and try again."
 - Any other failure: "Couldn't place your order. Nothing was charged; try again." Keep the cart.
 
 ### Load order history
@@ -456,9 +476,5 @@ Fixed:
 - Standard and express delivery were defined but never offered. Checkout now offers both, and sends the choice.
 - The same-day cutoff was defined but never applied. The server now offers today's slots, and checkout applies it.
 - Saved orders were shared by everyone on the device. Each customer now has their own file.
-
-Still open:
-
-- **The discount isn't sent with the order.** Checkout shows the discounted total, but the order the server
-  places, and the order history, have the full price.
-- **The server doesn't check the slot.** It accepts a full, past or same-day-after-cutoff slot; only the app stops it.
+- The discount wasn't sent with the order, so the server and order history showed the full price. The server now applies it.
+- The server accepted any slot. It now refuses one that's full, has started, or is same-day after 14:00.

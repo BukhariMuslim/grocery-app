@@ -67,12 +67,14 @@ struct OrderDTO: Codable {
     let status: String
     let currency: String
     let deliveryFeeMinor: Int
+    var discountMinor: Int? = nil
     let slotID: String?
     let lines: [OrderLineDTO]
     enum CodingKeys: String, CodingKey {
         case id, status, currency, lines
         case placedAt = "placed_at"
         case deliveryFeeMinor = "delivery_fee_minor"
+        case discountMinor = "discount_minor"
         case slotID = "slot_id"
     }
 }
@@ -97,10 +99,12 @@ struct PlaceOrderRequestDTO: Codable {
     }
     let slotID: String
     let delivery: String?           // older apps don't send it: standard
+    let discountCode: String?
     let lines: [Line]
     enum CodingKeys: String, CodingKey {
         case lines, delivery
         case slotID = "slot_id"
+        case discountCode = "discount_code"
     }
 }
 

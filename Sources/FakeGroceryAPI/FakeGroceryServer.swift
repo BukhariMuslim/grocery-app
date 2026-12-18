@@ -159,6 +159,24 @@ public final class FakeGroceryServer: HTTPClient, @unchecked Sendable {
         return itemsTotalMinor > 5000 ? 0 : slotFeeMinor
     }
 
+    /// The server's own checks, so a stale or modified app can't book a closed slot or claim a discount.
+    /// The app applies the same rules (`DeliverySlotPolicy`, `DiscountPolicy`) before it sends the order.
+    private func isBookable(_ slotID: String) -> Bool {
+        guard let slot = deliverySlots().first(where: { $0.id == slotID }), slot.available, slot.start > now() else { return false }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Amsterdam")!
+        return !calendar.isDate(slot.start, inSameDayAs: now()) || calendar.component(.hour, from: now()) < 14
+    }
+
+    private static let discountCodes = ["WELCOME10": (percent: 10, minimumSpendMinor: 2000)]
+
+    /// The discount in cents, rounded like `Money`; nil when the code can't be used on these items.
+    private static func discountMinor(_ code: String, itemsTotalMinor: Int) -> Int? {
+        guard let rule = discountCodes[code.uppercased()], itemsTotalMinor >= rule.minimumSpendMinor else { return nil }
+        let items = Money(minorUnits: itemsTotalMinor, currency: .eur)
+        return Money(amount: items.amount * Decimal(rule.percent) / 100, currency: .eur).minorUnits
+    }
+
     private func placeOrder(_ request: URLRequest) -> (Data, HTTPURLResponse) {
         guard let body = request.httpBody ?? request.bodyStreamData(),
               let order = try? GroceryJSONCoders.decoder.decode(PlaceOrderRequestDTO.self, from: body),
@@ -167,11 +185,21 @@ public final class FakeGroceryServer: HTTPClient, @unchecked Sendable {
         }
         let key = request.value(forHTTPHeaderField: "Idempotency-Key") ?? UUID().uuidString
         let slotFee = deliverySlots().first { $0.id == order.slotID }?.feeMinor ?? 399
+        let slotIsBookable = isBookable(order.slotID)
 
-        let result: Result<OrderDTO, OutOfStock> = state.withLock { state in
-            if let existing = state.ordersByKey[key] { return .success(existing) }
+        let result: Result<OrderDTO, Refusal> = state.withLock { state in
+            if let existing = state.ordersByKey[key] { return .success(existing) }   // a retry gets the order it placed
+            guard slotIsBookable else { return .failure(.rejected("slot_unavailable")) }
             let missing = order.lines.filter { (state.products[$0.productID]?.stock ?? 0) < $0.quantity }.map(\.productID)
-            guard missing.isEmpty else { return .failure(OutOfStock(outOfStock: missing)) }
+            guard missing.isEmpty else { return .failure(.outOfStock(OutOfStock(outOfStock: missing))) }
+            let itemsTotalMinor = order.lines.reduce(0) { $0 + (state.products[$1.productID]?.priceMinor ?? 0) * $1.quantity }
+            var discount = 0
+            if let code = order.discountCode {
+                guard let minor = Self.discountMinor(code, itemsTotalMinor: itemsTotalMinor) else {
+                    return .failure(.rejected("discount_rejected"))
+                }
+                discount = minor
+            }
 
             let lines = order.lines.map { line -> OrderLineDTO in
                 let product = state.products[line.productID]!
@@ -182,7 +210,7 @@ public final class FakeGroceryServer: HTTPClient, @unchecked Sendable {
             let itemsTotal = lines.reduce(0) { $0 + $1.unitPriceMinor * $1.quantity }
             let placed = OrderDTO(id: "A-\(state.nextOrderNumber)", placedAt: now(), status: "placed",
                                   currency: "EUR", deliveryFeeMinor: Self.deliveryFeeMinor(order.delivery, itemsTotal, slotFee),
-                                  slotID: order.slotID, lines: lines)
+                                  discountMinor: discount, slotID: order.slotID, lines: lines)
             state.nextOrderNumber += 1
             state.orders.insert(placed, at: 0)
             state.ordersByKey[key] = placed
@@ -190,7 +218,8 @@ public final class FakeGroceryServer: HTTPClient, @unchecked Sendable {
         }
         switch result {
         case .success(let order): return json(201, order)
-        case .failure(let conflict): return json(409, conflict)
+        case .failure(.outOfStock(let conflict)): return json(409, conflict)
+        case .failure(.rejected(let reason)): return json(422, ["error": reason])
         }
     }
 
@@ -242,6 +271,11 @@ public final class FakeGroceryServer: HTTPClient, @unchecked Sendable {
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter
     }()
+}
+
+private enum Refusal: Error {
+    case outOfStock(OutOfStock)
+    case rejected(String)
 }
 
 private struct OutOfStock: Error, Encodable {

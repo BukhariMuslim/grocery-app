@@ -136,6 +136,7 @@ struct OrderDTO: Codable {
     let status: OrderStatusDTO
     let currency: String
     let deliveryFeeMinor: Int
+    let discountMinor: Int?         // older orders have none
     let slotID: String?
     let lines: [OrderLineDTO]
 
@@ -143,6 +144,7 @@ struct OrderDTO: Codable {
         case id, status, currency, lines
         case placedAt = "placed_at"
         case deliveryFeeMinor = "delivery_fee_minor"
+        case discountMinor = "discount_minor"
         case slotID = "slot_id"
     }
 
@@ -156,6 +158,7 @@ struct OrderDTO: Codable {
                          unitPrice: Money(minorUnits: $0.unitPriceMinor, currency: currency), quantity: $0.quantity)
             },
             deliveryFee: Money(minorUnits: deliveryFeeMinor, currency: currency),
+            discount: Money(minorUnits: discountMinor ?? 0, currency: currency),
             status: status.status,
             slotID: slotID.map(DeliverySlotID.init(rawValue:))
         )
@@ -183,10 +186,12 @@ struct PlaceOrderRequestDTO: Codable {
     }
     let slotID: String
     let delivery: String
+    let discountCode: String?
     let lines: [Line]
 
     enum CodingKeys: String, CodingKey {
         case lines, delivery
         case slotID = "slot_id"
+        case discountCode = "discount_code"
     }
 }

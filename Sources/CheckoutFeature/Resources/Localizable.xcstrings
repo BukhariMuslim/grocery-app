@@ -210,6 +210,17 @@
         }
       }
     },
+    "That code can't be used on this order, so it was removed. Check the total and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die code kan niet voor deze bestelling worden gebruikt en is verwijderd. Controleer het totaal en probeer het opnieuw."
+          }
+        }
+      }
+    },
     "That code has expired.": {
       "extractionState": "manual",
       "localizations": {
@@ -228,6 +239,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deze code is ongeldig."
+          }
+        }
+      }
+    },
+    "That delivery slot is no longer available. Choose another one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dat bezorgmoment is niet meer beschikbaar. Kies een ander moment."
           }
         }
       }

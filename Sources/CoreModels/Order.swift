@@ -12,21 +12,23 @@ public struct Order: Hashable, Sendable, Identifiable {
     public let placedAt: Date
     public let lines: [CartLine]
     public let deliveryFee: Money
+    public let discount: Money
     public let status: OrderStatus
     public let slotID: DeliverySlotID?
 
-    public init(id: OrderID, placedAt: Date, lines: [CartLine], deliveryFee: Money = .zero,
+    public init(id: OrderID, placedAt: Date, lines: [CartLine], deliveryFee: Money = .zero, discount: Money = .zero,
                 status: OrderStatus = .placed, slotID: DeliverySlotID? = nil) {
         self.id = id
         self.placedAt = placedAt
         self.lines = lines
         self.deliveryFee = deliveryFee
+        self.discount = discount
         self.status = status
         self.slotID = slotID
     }
 
     public var itemsTotal: Money { lines.reduce(.zero) { $0 + $1.subtotal } }
-    public var total: Money { itemsTotal + deliveryFee }
+    public var total: Money { itemsTotal - discount + deliveryFee }
 }
 
 /// What order history shows for one order, without its lines.

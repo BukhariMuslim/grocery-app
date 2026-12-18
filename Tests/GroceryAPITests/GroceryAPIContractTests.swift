@@ -12,6 +12,12 @@ struct GroceryAPIContractTests {
     private let server = FakeGroceryServer(latency: .zero, now: { Date(timeIntervalSince1970: 1_798_000_000) })
     private var baseURL: URL { FakeGroceryServer.baseURL }
 
+    /// Server time is 05:26 in Amsterdam, so the first open slot is later today.
+    private func bookableSlot() async throws -> DeliverySlot {
+        let slots = try await RemoteDeliverySlotLoader(client: server, baseURL: baseURL).slots(for: "1011 AB")
+        return try #require(slots.first { $0.isAvailable && $0.start > Date(timeIntervalSince1970: 1_798_000_000) })
+    }
+
     @Test("Search returns a page and a cursor, then the last page without one")
     func searchPages() async throws {
         let search = RemoteProductSearch(client: server, baseURL: baseURL)
@@ -70,7 +76,7 @@ struct GroceryAPIContractTests {
     func placeOrder() async throws {
         var cart = Cart()
         try cart.add("eggs", name: "Eggs", price: Money(4.49), quantity: 2)
-        let order = try await RemoteOrderSubmitter(client: server, baseURL: baseURL).submit(cart, slot: "2026-12-18-10", delivery: StandardDelivery())
+        let order = try await RemoteOrderSubmitter(client: server, baseURL: baseURL).submit(cart, slot: try await bookableSlot().id, delivery: StandardDelivery(), discountCode: nil)
 
         #expect(order.id == "A-1001")
         #expect(order.lines.map(\.quantity) == [2])
@@ -85,14 +91,61 @@ struct GroceryAPIContractTests {
     ])
     func deliveryFee(eggs: Int, delivery: String) async throws {
         server.setStock(20, for: "eggs")
-        let slot = try #require(try await RemoteDeliverySlotLoader(client: server, baseURL: baseURL).slots(for: "1011 AB").first)
+        let slot = try await bookableSlot()
         let option: any DeliveryOption = delivery == "express" ? ExpressDelivery() : StandardDelivery()
         var cart = Cart()
         try cart.add("eggs", name: "Eggs", price: Money(4.49), quantity: eggs)
 
-        let order = try await RemoteOrderSubmitter(client: server, baseURL: baseURL).submit(cart, slot: slot.id, delivery: option)
+        let order = try await RemoteOrderSubmitter(client: server, baseURL: baseURL).submit(cart, slot: slot.id, delivery: option, discountCode: nil)
 
         #expect(order.deliveryFee == option.fee(for: order.itemsTotal, slotFee: slot.fee))
+    }
+
+    @Test("Charges the discount checkout shows, and the total takes it off")
+    func discount() async throws {
+        server.setStock(20, for: "eggs")
+        var cart = Cart()
+        try cart.add("eggs", name: "Eggs", price: Money(4.49), quantity: 5)       // €22.45
+
+        let order = try await RemoteOrderSubmitter(client: server, baseURL: baseURL)
+            .submit(cart, slot: try await bookableSlot().id, delivery: StandardDelivery(), discountCode: "WELCOME10")
+
+        let welcome10 = DiscountCode.percent(10, expires: .distantFuture, minimumSpend: Money(20))
+        let discounted = try DiscountPolicy(now: { Date(timeIntervalSince1970: 1_798_000_000) }).apply(welcome10, to: order.itemsTotal)
+        #expect(order.discount == order.itemsTotal - discounted)
+        #expect(order.total == order.itemsTotal - order.discount + order.deliveryFee)
+    }
+
+    @Test("Refuses a code it doesn't know, or one under its minimum spend", arguments: [("WELCOME10", 1), ("FREEFOOD", 5)])
+    func discountRejected(code: String, eggs: Int) async throws {
+        server.setStock(20, for: "eggs")
+        var cart = Cart()
+        try cart.add("eggs", name: "Eggs", price: Money(4.49), quantity: eggs)
+        let slot = try await bookableSlot()
+        await #expect(throws: CheckoutError.discountRejected) {
+            try await RemoteOrderSubmitter(client: server, baseURL: baseURL)
+                .submit(cart, slot: slot.id, delivery: StandardDelivery(), discountCode: code)
+        }
+    }
+
+    @Test("Refuses a slot that's full, has started, or is same-day after 14:00")
+    func slotRejected() async throws {
+        let server = FakeGroceryServer(latency: .zero, now: { Date(timeIntervalSince1970: 1_798_032_600) })   // 14:30 in Amsterdam
+        let slots = try await RemoteDeliverySlotLoader(client: server, baseURL: baseURL).slots(for: "1011 AB")
+        let full = try #require(slots.first { !$0.isAvailable })
+        let started = try #require(slots.first { $0.id.rawValue.hasSuffix("-10") })       // today 10:00
+        let tonight = try #require(slots.first { $0.id.rawValue.hasSuffix("-18") })       // today 18:00
+        var cart = Cart()
+        try cart.add("milk", name: "Milk", price: Money(1.19))
+        let submitter = RemoteOrderSubmitter(client: server, baseURL: baseURL)
+
+        for slot in [full, started, tonight] {
+            await #expect(throws: CheckoutError.slotUnavailable) {
+                try await submitter.submit(cart, slot: slot.id, delivery: StandardDelivery(), discountCode: nil)
+            }
+        }
+        let tomorrow = try #require(slots.first { $0.isAvailable && !Calendar.current.isDate($0.start, inSameDayAs: tonight.start) })
+        _ = try await submitter.submit(cart, slot: tomorrow.id, delivery: StandardDelivery(), discountCode: nil)
     }
 
     @Test("Sending the same order twice with one key places it once")
@@ -100,8 +153,8 @@ struct GroceryAPIContractTests {
         var cart = Cart()
         try cart.add("milk", name: "Milk", price: Money(1.19))
         let submitter = RemoteOrderSubmitter(client: server, baseURL: baseURL, makeIdempotencyKey: { "same-key" })
-        let first = try await submitter.submit(cart, slot: "2026-12-18-10", delivery: StandardDelivery())
-        let second = try await submitter.submit(cart, slot: "2026-12-18-10", delivery: StandardDelivery())
+        let first = try await submitter.submit(cart, slot: try await bookableSlot().id, delivery: StandardDelivery(), discountCode: nil)
+        let second = try await submitter.submit(cart, slot: try await bookableSlot().id, delivery: StandardDelivery(), discountCode: nil)
         #expect(first.id == second.id)
     }
 
@@ -110,7 +163,7 @@ struct GroceryAPIContractTests {
         var cart = Cart()
         try cart.add("eggs", name: "Eggs", price: Money(4.49), quantity: 3)
         await #expect(throws: CheckoutError.outOfStock(["eggs"])) {
-            try await RemoteOrderSubmitter(client: server, baseURL: baseURL).submit(cart, slot: "2026-12-18-10", delivery: StandardDelivery())
+            try await RemoteOrderSubmitter(client: server, baseURL: baseURL).submit(cart, slot: try await bookableSlot().id, delivery: StandardDelivery(), discountCode: nil)
         }
     }
 

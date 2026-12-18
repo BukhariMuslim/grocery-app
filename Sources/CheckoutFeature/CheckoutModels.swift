@@ -11,6 +11,8 @@ public final class CheckoutSession {
     public var delivery: any DeliveryOption = StandardDelivery()
     public var paymentMethod: PaymentChoice?
     public var discountCode: DiscountCode?
+    /// The code as entered, sent with the order so the server applies the same discount.
+    public var promoCode: String?
 
     public init() {}
 }
@@ -123,7 +125,9 @@ public final class PromoCodeModel {
     }
 
     public func apply() {
-        guard let discount = codes[code.uppercased().trimmingCharacters(in: .whitespaces)] else {
+        let entered = code.uppercased().trimmingCharacters(in: .whitespaces)
+        session.promoCode = nil
+        guard let discount = codes[entered] else {
             session.discountCode = nil
             message = String(localized: "That code isn't valid.", bundle: .module)
             return
@@ -131,6 +135,7 @@ public final class PromoCodeModel {
         do throws(DiscountError) {
             _ = try policy.apply(discount, to: itemsTotal())
             session.discountCode = discount
+            session.promoCode = entered
             message = String(localized: "Code applied.", bundle: .module)
         } catch {
             session.discountCode = nil
@@ -202,12 +207,21 @@ public final class CheckoutModel {
         isPlacingOrder = true
         defer { isPlacingOrder = false }
         do {
-            let order = try await placeOrder.execute(cart(), slot: session.slot?.id, delivery: session.delivery)
+            let order = try await placeOrder.execute(cart(), slot: session.slot?.id, delivery: session.delivery,
+                                                     discountCode: session.promoCode)
             errorMessage = nil
             await onPlaced(order)
         } catch CheckoutError.outOfStock(let ids) {
             let names = cart().lines.filter { ids.contains($0.productID) }.map(\.name).formatted(.list(type: .and))
             errorMessage = String(localized: "Not enough in stock: \(names). Update your cart and try again.", bundle: .module)
+        } catch CheckoutError.slotUnavailable {
+            session.slot = nil
+            errorMessage = String(localized: "That delivery slot is no longer available. Choose another one.", bundle: .module)
+            await slot.onAppear()
+        } catch CheckoutError.discountRejected {
+            session.discountCode = nil
+            session.promoCode = nil
+            errorMessage = String(localized: "That code can't be used on this order, so it was removed. Check the total and try again.", bundle: .module)
         } catch {
             errorMessage = String(localized: "Couldn't place your order. Nothing was charged; try again.", bundle: .module)
         }

@@ -29,7 +29,7 @@ struct PlaceOrderTests {
         let analytics = AnalyticsSpy()
         let sut = PlaceOrderUseCase(orders: orders, analytics: analytics)
 
-        let order = try await sut.execute(.sample(), slot: "slot-1", delivery: StandardDelivery())
+        let order = try await sut.execute(.sample(), slot: "slot-1", delivery: StandardDelivery(), discountCode: nil)
 
         #expect(order.id == "A-1001")
         #expect(orders.submitted.map(\.slot) == ["slot-1"])
@@ -40,7 +40,7 @@ struct PlaceOrderTests {
     func emptyCart() async {
         let orders = OrderSubmitterSpy()
         await #expect(throws: CheckoutError.emptyCart) {
-            try await PlaceOrderUseCase(orders: orders).execute(Cart(), slot: "slot-1", delivery: StandardDelivery())
+            try await PlaceOrderUseCase(orders: orders).execute(Cart(), slot: "slot-1", delivery: StandardDelivery(), discountCode: nil)
         }
         #expect(orders.submitted.isEmpty)
     }
@@ -48,7 +48,7 @@ struct PlaceOrderTests {
     @Test("Rejects a missing delivery slot")
     func noSlot() async {
         await #expect(throws: CheckoutError.noDeliverySlot) {
-            try await PlaceOrderUseCase(orders: OrderSubmitterSpy()).execute(.sample(), slot: nil, delivery: StandardDelivery())
+            try await PlaceOrderUseCase(orders: OrderSubmitterSpy()).execute(.sample(), slot: nil, delivery: StandardDelivery(), discountCode: nil)
         }
     }
 }
@@ -149,7 +149,7 @@ private extension Cart {
 private final class OrderSubmitterSpy: OrderSubmitting, @unchecked Sendable {
     private(set) var submitted: [(cart: Cart, slot: DeliverySlotID)] = []
 
-    func submit(_ cart: Cart, slot: DeliverySlotID, delivery: any DeliveryOption) async throws -> Order {
+    func submit(_ cart: Cart, slot: DeliverySlotID, delivery: any DeliveryOption, discountCode: String?) async throws -> Order {
         submitted.append((cart, slot))
         return Order(id: "A-1001", placedAt: .distantPast, lines: cart.lines, slotID: slot)
     }

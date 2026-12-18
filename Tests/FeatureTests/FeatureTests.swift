@@ -204,6 +204,44 @@ struct CheckoutModelTests {
         #expect(session.slot == tomorrow)
     }
 
+    @Test("Sends the applied code with the order")
+    func sendsCode() async {
+        let orders = OrderSubmitterStub()
+        let (sut, session, _) = makeSUT(cart: .sample(total: 40), orders: orders)
+        session.slot = .sample
+        session.paymentMethod = .payOnDelivery
+        sut.promo.code = " welcome10"
+        sut.promo.apply()
+        await sut.placeOrderTapped()
+        #expect(orders.discountCodes == ["WELCOME10"])
+    }
+
+    @Test("A code the server refuses is removed, and the total no longer takes it off")
+    func codeRefused() async {
+        let (sut, session, placed) = makeSUT(cart: .sample(total: 40), orders: OrderSubmitterStub(error: CheckoutError.discountRejected))
+        session.slot = .sample
+        session.paymentMethod = .payOnDelivery
+        sut.promo.code = "welcome10"
+        sut.promo.apply()
+        await sut.placeOrderTapped()
+        #expect(placed.orders.isEmpty)
+        #expect(sut.discountText == nil)
+        #expect(sut.totalText == "€43.99")
+        #expect(sut.errorMessage?.contains("removed") == true)
+    }
+
+    @Test("A slot the server refuses is cleared, so the customer picks another")
+    func slotRefused() async {
+        let (sut, session, placed) = makeSUT(cart: .sample(), orders: OrderSubmitterStub(error: CheckoutError.slotUnavailable))
+        session.slot = .sample
+        session.paymentMethod = .payOnDelivery
+        await sut.placeOrderTapped()
+        #expect(placed.orders.isEmpty)
+        #expect(session.slot == nil)
+        #expect(!sut.canPlaceOrder)
+        #expect(sut.errorMessage?.contains("no longer available") == true)
+    }
+
     @Test("Explains which items ran out")
     func outOfStock() async {
         let (sut, session, placed) = makeSUT(cart: .sample(), orders: OrderSubmitterStub(error: CheckoutError.outOfStock(["milk"])))
@@ -385,9 +423,13 @@ struct SlotLoaderStub: DeliverySlotLoading {
     func slots(for postcode: String) async throws(LoadError) -> [DeliverySlot] { [.sample] }
 }
 
-struct OrderSubmitterStub: OrderSubmitting {
-    var error: Error?
-    func submit(_ cart: Cart, slot: DeliverySlotID, delivery: any DeliveryOption) async throws -> Order {
+final class OrderSubmitterStub: OrderSubmitting, @unchecked Sendable {
+    private let error: Error?
+    private(set) var discountCodes: [String?] = []
+    init(error: Error? = nil) { self.error = error }
+
+    func submit(_ cart: Cart, slot: DeliverySlotID, delivery: any DeliveryOption, discountCode: String?) async throws -> Order {
+        discountCodes.append(discountCode)
         if let error { throw error }
         return Order(id: "A-1001", placedAt: .distantPast, lines: cart.lines, slotID: slot)
     }
