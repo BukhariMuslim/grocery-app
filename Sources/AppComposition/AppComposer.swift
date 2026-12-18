@@ -194,6 +194,12 @@ public final class AppComposer {
             })
     }
 
+    /// Nil when tracking is off or unavailable (release builds have no tracking service yet).
+    public func makeDeliveryTrackerModel() -> DeliveryTrackerModel? {
+        guard flags.isEnabled(.deliveryTracking), let tracking else { return nil }
+        return DeliveryTrackerModel(tracking: tracking, locale: locale)
+    }
+
     public func makeDeliveryUpdatesModel() -> DeliveryUpdatesModel {
         DeliveryUpdatesModel(permission: SystemNotificationPermission())
     }
