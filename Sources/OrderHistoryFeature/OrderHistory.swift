@@ -190,8 +190,10 @@ public struct OrderHistoryView: View {
         }
         .navigationTitle(Text("Orders", bundle: .module))
         .task {
-            await deliveryUpdates?.onAppear()
+            // Independent work, so it runs at the same time: the permission check doesn't wait for the orders.
+            async let permissionChecked: Void? = deliveryUpdates?.onAppear()
             await model.load()
+            _ = await permissionChecked
         }
         .refreshable { await model.load() }
     }
