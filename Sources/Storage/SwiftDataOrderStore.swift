@@ -45,9 +45,7 @@ public actor SwiftDataOrderStore: OrderStore {
 
     public func save(_ orders: [OrderSummary]) throws {
         for order in orders {
-            modelContext.insert(StoredOrder(id: order.id.rawValue, placedAt: order.placedAt,
-                                            totalMinor: order.total.minorUnits, currency: order.total.currency.code,
-                                            itemCount: order.itemCount, status: OrderStatusCode.code(for: order.status)))
+            modelContext.insert(StoredOrder(order))
         }
         try modelContext.save()
     }
@@ -56,6 +54,14 @@ public actor SwiftDataOrderStore: OrderStore {
     public static func makeContainer(inMemory: Bool = false) throws -> ModelContainer {
         try ModelContainer(for: Schema(versionedSchema: OrderSchemaV1.self), migrationPlan: OrderMigrationPlan.self,
                            configurations: ModelConfiguration(isStoredInMemoryOnly: inMemory))
+    }
+}
+
+extension StoredOrder {
+    convenience init(_ order: OrderSummary) {
+        self.init(id: order.id.rawValue, placedAt: order.placedAt,
+                  totalMinor: order.total.minorUnits, currency: order.total.currency.code,
+                  itemCount: order.itemCount, status: OrderStatusCode.code(for: order.status))
     }
 }
 
