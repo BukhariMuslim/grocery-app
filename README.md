@@ -10,6 +10,29 @@ Search products, add them to a cart, check out with a delivery slot, and see and
 There's no real backend: in Debug the app talks to `FakeGroceryServer`, an in-process API with stock, orders,
 delivery slots and product images, so everything runs offline.
 
+## Following along
+
+Each course ends at a tag. Start from `starter`, or from the tag of the course before the one you're taking:
+
+| Tag | After | Adds |
+|---|---|---|
+| `starter` | nothing yet | An empty package, CI and these docs |
+| `checkpoint/1-system-design` | System Design | `CoreModels`, `Checkout` |
+| `checkpoint/2-networking` | Networking | `HTTP`, `GroceryAPI`, `FakeGroceryAPI` |
+| `checkpoint/3-persistence` | Persistence | `Storage` |
+| `checkpoint/4-ui-and-presentation` | UI and Presentation | `DesignSystem`, the feature modules, the iOS app |
+| `checkpoint/5-testing` | Testing in Swift | `AppComposition`, snapshot and acceptance tests |
+| `checkpoint/6-composition` | Composition and Design Patterns | `Decorators`, sign-in, router, deep links, feature flags |
+| `checkpoint/7-concurrency` | Swift Concurrency and Memory | Live delivery tracking; the finished app so far |
+
+```bash
+git switch -c my-app checkpoint/3-persistence                          # start the UI course from here
+git diff checkpoint/3-persistence checkpoint/4-ui-and-presentation   # everything that course adds
+```
+
+Every checkpoint builds and passes its tests on CI. This README describes the finished app on `main`;
+the parts a checkpoint doesn't have yet are added by later courses.
+
 ## Running
 
 Requires Xcode 27.2 and iOS 18 or later.

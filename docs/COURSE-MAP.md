@@ -1,8 +1,9 @@
 # Course map
 
 Each recommended course adds part of this app. Following the courses in order, a learner ends with the same code
-as this repository. The `checkpoint/<n>-<course>` tags (added as each course is aligned) mark the state after each
-course.
+as this repository. The `starter` tag is the empty package; the `checkpoint/<n>-<course>` tags mark the state after
+each course (see the README). They sit on their own line of history, one commit per course, so
+`git diff checkpoint/3-persistence checkpoint/4-ui-and-presentation` shows exactly what a course adds.
 
 | # | Course | Adds | Status |
 |---|---|---|---|
