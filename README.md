@@ -33,7 +33,7 @@ Deep links: `xcrun simctl openurl booted grocery://product/eggs`.
 
 ```bash
 swift test              # package tests on macOS, fast
-scripts/test.sh         # package and app tests on the iOS simulator, with coverage
+scripts/test.sh         # all tests on the iOS simulator, with coverage, then builds the app
 scripts/flaky.sh FeatureTests/SearchModelTests 50   # repeat one suite until it fails
 scripts/coverage.sh     # coverage per module from the last run
 ```
@@ -56,6 +56,7 @@ python3 scripts/update-strings.py
 | `Sources/Storage` | Cart file store, SwiftData order store, preferences, Keychain, cache policy |
 | `Sources/Decorators` | Caching, fallback, logging and analytics decorators |
 | `Sources/DesignSystem`, `Sources/*Feature` | Shared UI and the feature screens |
-| `App/` | The iOS app: composition root, router, deep links, acceptance tests and screen snapshots |
+| `Sources/AppComposition` | Composition root, router, deep links, feature flags, root view |
+| `App/` | The iOS app target: only the `@main` entry, Info.plist and the Xcode project |
 
 `docs/COURSE-MAP.md` lists which course adds which part.

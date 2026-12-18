@@ -11,6 +11,18 @@ SPM_DIR="build/spm"          # resolved packages (cached in CI)
 DERIVED="build/dd"           # shared, so the app build reuses the package build
 mkdir -p build
 status=0
+PACKAGE_RESULT="build/PackageTests-$(date +%s).xcresult"
+
+# Prints each failed test with its message, so a CI log says why without downloading the result bundle.
+print_failures() {
+  xcrun xcresulttool get test-results summary --path "$1" | python3 -c '
+import json, sys
+failures = json.load(sys.stdin).get("testFailures", [])
+print("\n%d failed test(s):" % len(failures))
+for f in failures:
+    print("\n✘ %s %s\n  %s" % (f.get("targetName", ""), f.get("testName", ""), f.get("failureText", "")))
+' || echo "Couldn't read failures from $1"
+}
 
 # Build the app even if tests fail, so one run reports everything; fail at the end.
 xcodebuild test \
@@ -20,7 +32,7 @@ xcodebuild test \
   -clonedSourcePackagesDirPath "$SPM_DIR" \
   -parallel-testing-enabled YES \
   -enableCodeCoverage YES \
-  -resultBundlePath "build/PackageTests-$(date +%s).xcresult" || status=1
+  -resultBundlePath "$PACKAGE_RESULT" || { status=1; print_failures "$PACKAGE_RESULT"; }
 
 xcodebuild build \
   -project App/GroceryApp.xcodeproj \
