@@ -191,24 +191,16 @@ public final class CheckoutModel {
         session.slot != nil && session.paymentMethod != nil && !cart().isEmpty && !isPlacingOrder
     }
 
-    public var itemsTotalText: String { cart().total.formatted(locale: locale) }
-    public var deliveryText: String { deliveryFee.formatted(locale: locale) }
-
-    /// The same rule the server charges by: the option's fee for this slot and these items, before any discount.
-    private var deliveryFee: Money {
-        session.slot.map { session.delivery.fee(for: cart().total, slotFee: $0.fee) } ?? .zero
+    /// The order's price from the customer's choices so far; this model only formats it.
+    public var pricing: CheckoutPricing {
+        CheckoutPricing(cart: cart(), slot: session.slot, delivery: session.delivery, discount: session.discount?.rule,
+                        policy: policy)
     }
 
-    public var discountText: String? {
-        guard let code = session.discount?.rule, let discounted = try? policy.apply(code, to: cart().total) else { return nil }
-        return "−" + (cart().total - discounted).formatted(locale: locale)
-    }
-
-    public var totalText: String {
-        var items = cart().total
-        if let code = session.discount?.rule, let discounted = try? policy.apply(code, to: items) { items = discounted }
-        return (items + deliveryFee).formatted(locale: locale)
-    }
+    public var itemsTotalText: String { pricing.items.formatted(locale: locale) }
+    public var deliveryText: String { pricing.delivery.formatted(locale: locale) }
+    public var discountText: String? { pricing.discount.map { "−" + $0.formatted(locale: locale) } }
+    public var totalText: String { pricing.total.formatted(locale: locale) }
 
     public func placeOrderTapped() async {
         isPlacingOrder = true
