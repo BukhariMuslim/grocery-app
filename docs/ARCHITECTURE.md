@@ -63,7 +63,7 @@ flowchart TD
     DesignSystem --> CoreModels
     SearchFeature & ProductDetailFeature & CartFeature & CheckoutFeature & OrderHistoryFeature --> CoreModels
 
-    GroceryAPI --> Checkout & HTTP & CoreModels
+    GroceryAPI --> HTTP & CoreModels
     FakeGroceryAPI --> Checkout & HTTP & CoreModels
     Storage --> CoreModels
 
@@ -74,8 +74,8 @@ Things to notice:
 
 - Features never import `GroceryAPI`, `HTTP` or `Storage`. They see only protocols from `CoreModels` and `Checkout`,
   so a feature can be tested with a fake in a few lines.
-- `GroceryAPI` imports `Checkout` only because `RemoteOrderSubmitter` conforms to `OrderSubmitting` and throws
-  `CheckoutError`. The networking layer knows about a checkout rule module.
+- `GroceryAPI` doesn't import `Checkout`. It places orders and reads availability in its own terms
+  (`RemoteOrderPlacer`, `RemoteAvailability`); two small adapters in `AppComposition` connect them to checkout's ports.
 - `FakeGroceryAPI` does not import `GroceryAPI`: it speaks the same JSON through its own copy of the wire types.
   It does import `Checkout`, so the fake server prices and checks orders with the same rules as the app.
 
@@ -662,8 +662,9 @@ classDiagram
     GroceryEndpoints --> Endpoint
 ```
 
-The adapters. Each `Remote…` class owns a `GroceryAPIClient`, builds an `Endpoint` from `GroceryEndpoints`, and maps
-the response DTO to a domain type.
+The adapters. Each `Remote…` class in `GroceryAPI` owns a `GroceryAPIClient`, builds an `Endpoint` from
+`GroceryEndpoints`, and maps the response DTO to a domain type. Checkout's two ports are implemented in
+`AppComposition`, by adapters that wrap a `GroceryAPI` class and translate its types.
 
 ```mermaid
 classDiagram
@@ -675,9 +676,33 @@ classDiagram
     class RemoteDeliverySlotLoader
     class RemoteOrderHistory
     class RemoteRecommendations
-    class RemoteCatalogueQuery
-    class RemoteOrderSubmitter {
+    class RemoteAvailability {
+        +availability(of: [ProductID]) async throws stock and price by ProductID
+    }
+    class RemoteOrderPlacer {
         -makeIdempotencyKey: closure -> String
+        +place(NewOrder) async throws Order
+    }
+    class NewOrder {
+        <<struct>>
+        +cart: Cart
+        +slot: DeliverySlotID
+        +deliveryOptionID: String
+        +discountCode: String?
+    }
+    class OrderRefusal {
+        <<enum>>
+        outOfStock([ProductID])
+        slotUnavailable
+        discountRejected
+    }
+    class RemoteCatalogueQuery {
+        <<struct, AppComposition>>
+        -availability: RemoteAvailability
+    }
+    class RemoteOrderSubmitter {
+        <<struct, AppComposition>>
+        -placer: RemoteOrderPlacer
         +submit(PlaceOrderRequest) async throws Order
     }
     class ProductLoader {
@@ -724,14 +749,19 @@ classDiagram
     RemoteDeliverySlotLoader *-- GroceryAPIClient
     RemoteOrderHistory *-- GroceryAPIClient
     RemoteRecommendations *-- GroceryAPIClient
-    RemoteCatalogueQuery *-- GroceryAPIClient
-    RemoteOrderSubmitter *-- GroceryAPIClient
+    RemoteAvailability *-- GroceryAPIClient
+    RemoteOrderPlacer *-- GroceryAPIClient
+    RemoteOrderPlacer --> NewOrder
+    RemoteOrderPlacer --> OrderRefusal
+    RemoteCatalogueQuery o-- RemoteAvailability
+    RemoteOrderSubmitter o-- RemoteOrderPlacer
 ```
 
 Files: [`HTTPClient.swift`](../Sources/HTTP/HTTPClient.swift), [`Decorators.swift`](../Sources/HTTP/Decorators.swift),
 [`Endpoint.swift`](../Sources/HTTP/Endpoint.swift), [`RemoteLoaders.swift`](../Sources/GroceryAPI/RemoteLoaders.swift),
 [`GroceryEndpoints.swift`](../Sources/GroceryAPI/GroceryEndpoints.swift), [`FakeGroceryServer.swift`](../Sources/FakeGroceryAPI/FakeGroceryServer.swift),
-[`LegacyDeliveryTrackingAdapter.swift`](../Sources/AppComposition/LegacyDeliveryTrackingAdapter.swift).
+[`LegacyDeliveryTrackingAdapter.swift`](../Sources/AppComposition/LegacyDeliveryTrackingAdapter.swift),
+[`CheckoutAdapters.swift`](../Sources/AppComposition/CheckoutAdapters.swift).
 
 ## 6. Storage and decorators (`Storage`, `Decorators`)
 
@@ -1117,10 +1147,12 @@ should. They make good exercises.
    `DiscountPolicy(now: { Date() })`, so a test that pinned the time couldn't pin discount expiry. Both now use
    the injected clock. [UserScope.swift](../Sources/AppComposition/UserScope.swift).
 
-8. **Networking depends on checkout.** `GroceryAPI` imports `Checkout` only so `RemoteOrderSubmitter` can conform to
-   `OrderSubmitting` and decode 409/422 into `CheckoutError`. That's a fair choice for an adapter, but it is why the
-   module graph has an arrow from infrastructure up into a rule module; if `Checkout` grows, every `GroceryAPI`
-   change recompiles against it. [RemoteLoaders.swift](../Sources/GroceryAPI/RemoteLoaders.swift).
+8. **Done: networking depended on checkout.** `GroceryAPI` imported `Checkout` only so `RemoteOrderSubmitter` could
+   conform to `OrderSubmitting` and decode 409/422 into `CheckoutError`, an arrow from infrastructure up into a rule
+   module. Now `GroceryAPI` has `RemoteOrderPlacer` (taking a `NewOrder`, throwing `OrderRefusal`) and
+   `RemoteAvailability`; `RemoteOrderSubmitter` and `RemoteCatalogueQuery` live in `AppComposition` as adapters, like
+   `LegacyDeliveryTrackingAdapter`. [RemoteLoaders.swift](../Sources/GroceryAPI/RemoteLoaders.swift),
+   [CheckoutAdapters.swift](../Sources/AppComposition/CheckoutAdapters.swift).
 
 9. **Wire types are duplicated.** `ProductDTO`, `OrderDTO`, `DeliverySlotDTO`, `PlaceOrderRequestDTO` and friends are
    declared in both `GroceryAPI/DTOs.swift` and `FakeGroceryAPI/Wire.swift`. A field added to one and not the other

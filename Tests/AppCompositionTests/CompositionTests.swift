@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 import CoreModels
+import Checkout
+import GroceryAPI
 import Decorators
 import FakeGroceryAPI
 import CheckoutFeature
@@ -74,6 +76,25 @@ struct CompositionRootTests {
         #expect(sut.userScope == nil)
         #expect(weakCart == nil, "The cart should be released with the customer's scope.")
         #expect(sut.router.cartPath.isEmpty && sut.router.tab == .shop)
+    }
+
+    @Test("The order adapter turns the server's refusals into checkout errors")
+    func orderRefusals() async throws {
+        let server = FakeGroceryServer(latency: .zero)
+        let sut = RemoteOrderSubmitter(placer: RemoteOrderPlacer(client: server, baseURL: FakeGroceryServer.baseURL))
+        let slots = try await RemoteDeliverySlotLoader(client: server, baseURL: FakeGroceryServer.baseURL).slots(for: "1011 AB")
+        let tomorrow = try #require(slots.first { $0.isAvailable && $0.start > Date().addingTimeInterval(86_400) })
+        var lots = Cart()
+        try lots.add("eggs", name: "Eggs", price: Money(4.49), quantity: 20)       // more than in stock
+        var one = Cart()
+        try one.add("milk", name: "Milk", price: Money(1.19))
+
+        await #expect(throws: CheckoutError.outOfStock(["eggs"])) {
+            try await sut.submit(PlaceOrderRequest(cart: lots, slot: tomorrow.id))
+        }
+        await #expect(throws: CheckoutError.discountRejected) {
+            try await sut.submit(PlaceOrderRequest(cart: one, slot: tomorrow.id, discountCode: "FREEFOOD"))
+        }
     }
 
     @Test("Each checkout gets a new session")

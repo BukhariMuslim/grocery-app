@@ -64,6 +64,7 @@ public final class UserScope {
         let policy = DiscountPolicy(now: services.now)
         let cart = self.cart
         let router = services.router
+        let placer = RemoteOrderPlacer(client: authenticatedClient, baseURL: services.baseURL)
         return CheckoutModel(
             session: session,
             slot: SlotPickerModel(session: session,
@@ -72,7 +73,7 @@ public final class UserScope {
                                   itemsTotal: { cart.cart.total }, postcode: deliveryPostcode, locale: services.locale),
             payment: PaymentPickerModel(session: session),
             promo: PromoCodeModel(session: session, policy: policy, codes: DiscountCode.known, itemsTotal: { cart.cart.total }),
-            placeOrder: PlaceOrderUseCase(orders: RemoteOrderSubmitter(client: authenticatedClient, baseURL: services.baseURL),
+            placeOrder: PlaceOrderUseCase(orders: RemoteOrderSubmitter(placer: placer),
                                           analytics: services.analytics),
             policy: policy,
             cart: { cart.cart },
@@ -84,7 +85,8 @@ public final class UserScope {
     }
 
     public func makeOrderHistoryModel() -> OrderHistoryModel {
-        let reorder = ReorderService(catalogue: RemoteCatalogueQuery(client: services.httpClient, baseURL: services.baseURL))
+        let reorder = ReorderService(catalogue: RemoteCatalogueQuery(
+            availability: RemoteAvailability(client: services.httpClient, baseURL: services.baseURL)))
         let cart = self.cart
         return OrderHistoryModel(
             loader: RemoteOrderHistory(client: authenticatedClient, baseURL: services.baseURL), store: orderStore,

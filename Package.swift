@@ -25,7 +25,7 @@ let package = Package(
 
         // Networking
         .target(name: "HTTP"),
-        .target(name: "GroceryAPI", dependencies: ["CoreModels", "Checkout", "HTTP"]),
+        .target(name: "GroceryAPI", dependencies: ["CoreModels", "HTTP"]),
         .target(name: "FakeGroceryAPI", dependencies: ["CoreModels", "Checkout", "HTTP"], resources: [.process("Fixtures")]),
 
         // Persistence
@@ -55,7 +55,7 @@ let package = Package(
         .testTarget(name: "CoreModelsTests", dependencies: ["CoreModels"]),
         .testTarget(name: "CheckoutTests", dependencies: ["Checkout"]),
         .testTarget(name: "HTTPTests", dependencies: ["HTTP"]),
-        .testTarget(name: "GroceryAPITests", dependencies: ["GroceryAPI", "FakeGroceryAPI", "HTTP"]),
+        .testTarget(name: "GroceryAPITests", dependencies: ["GroceryAPI", "FakeGroceryAPI", "HTTP", "Checkout"]),
         .testTarget(name: "StorageTests", dependencies: ["Storage"]),
         .testTarget(name: "FeatureTests", dependencies: ["DesignSystem", "SearchFeature", "ProductDetailFeature",
                                                          "CartFeature", "CheckoutFeature", "OrderHistoryFeature"]),
@@ -66,7 +66,7 @@ let package = Package(
             .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
         ], exclude: ["__Snapshots__"]),
         .testTarget(name: "AppCompositionTests", dependencies: [
-            "AppComposition", "CoreModels", "Decorators", "FakeGroceryAPI", "Storage",
+            "AppComposition", "CoreModels", "Checkout", "GroceryAPI", "Decorators", "FakeGroceryAPI", "Storage",
             "SearchFeature", "ProductDetailFeature", "CartFeature", "CheckoutFeature", "OrderHistoryFeature",
             .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
         ], exclude: ["__Snapshots__"]),
