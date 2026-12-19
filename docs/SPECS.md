@@ -346,7 +346,7 @@ When they open it again
 Then they're still signed in, until they sign out
 
 Checked by:
-- `CompositionTests › Composition root › A signed-in customer is still signed in after relaunching, until they sign out`
+- `CompositionTests › Composition root › A signed-in customer is still signed in after relaunching, until they sign out` (in `swift test` on macOS: the iOS simulator gives tests no Keychain)
 
 ## 8. Open a link
 

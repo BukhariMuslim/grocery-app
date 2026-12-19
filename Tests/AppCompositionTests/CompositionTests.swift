@@ -28,7 +28,9 @@ struct CompositionRootTests {
         #expect(sut.makeCheckoutModel() != nil)
     }
 
-    @Test("A signed-in customer is still signed in after relaunching, until they sign out")
+    // The iOS simulator gives an app-less test bundle no Keychain, so this runs where saving works (macOS `swift test`).
+    @Test("A signed-in customer is still signed in after relaunching, until they sign out",
+          .enabled(if: keychainSaves, "This test host can't write to the Keychain"))
     func staysSignedIn() {
         let tokens = KeychainTokenStore(service: "test.\(UUID().uuidString)")    // a fresh Keychain item per run
         defer { tokens.delete(account: User.demo.id.rawValue) }
@@ -178,3 +180,11 @@ struct ThumbnailLoaderTests {
         #expect(server.requests.count == 2)
     }
 }
+
+/// Whether this test host can write to the Keychain.
+private let keychainSaves: Bool = {
+    let probe = KeychainTokenStore(service: "test.probe.\(UUID().uuidString)")
+    defer { probe.delete(account: "probe") }
+    return (try? probe.save("x", account: "probe")) != nil
+}()
+
