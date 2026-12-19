@@ -41,3 +41,13 @@ public protocol DeliverySlotLoading: Sendable {
 public protocol OrderHistoryLoading: Sendable {
     func orders(cursor: String?) async throws(LoadError) -> OrderPage
 }
+
+/// Adds products to the customer's cart. Product screens depend on this, not on the cart screen.
+public protocol CartAdding: Sendable {
+    func add(_ product: Product, quantity: Int) async throws
+}
+
+/// Loads product images at a given pixel size.
+public protocol ImageLoading: Sendable {
+    func thumbnail(for url: URL, maxPixelSize: Int) async throws -> Data
+}
