@@ -875,8 +875,10 @@ Files: [`FileCartStore.swift`](../Sources/Storage/FileCartStore.swift), [`SwiftD
 ## 7. Composition root (`AppComposition`)
 
 `AppComposer` is created once by the app's `@main` and builds everything. While someone is signed in it holds a
-`UserScope`, which owns what belongs to that user: their cart and an HTTP client that sends their token. Feature
-models are made on demand by `make…Model()` and are not kept by the composer.
+`UserScope`, which owns what belongs to that user: their cart and an HTTP client that sends their token. Both build
+screens from one `AppServices` value. Feature models are made on demand by `make…Model()` and are not kept: screens
+that need a customer (checkout, order history) are made by the `UserScope`, so they can't be asked for while nobody is
+signed in.
 
 ```mermaid
 classDiagram
@@ -887,9 +889,8 @@ classDiagram
         +imageLoader: ImageLoading
         +router: Router
         +userScope: UserScope?
+        -services: AppServices
         -productCache: InMemoryProductCache
-        -analytics: AnalyticsTracking
-        -tracking: DeliveryTracking?
         -flags: FeatureFlags
         -tokenStore: KeychainTokenStore?
         -makeCartStore: closure of CustomerID -> CartStore
@@ -901,8 +902,6 @@ classDiagram
         +makeProductLoader() ProductLoader
         +makeSearchModel() SearchModel
         +makeProductDetailModel(id) ProductDetailModel?
-        +makeCheckoutModel() CheckoutModel?
-        +makeOrderHistoryModel() OrderHistoryModel?
         +makeDeliveryTrackerModel() DeliveryTrackerModel?
         +makeDeliveryUpdatesModel() DeliveryUpdatesModel
     }
@@ -912,6 +911,21 @@ classDiagram
         +cart: CartModel
         +orderStore: OrderStore?
         +authenticatedClient: HTTPClient
+        +deliveryPostcode: String
+        -services: AppServices
+        +makeCheckoutModel() CheckoutModel
+        +makeOrderHistoryModel() OrderHistoryModel
+    }
+    class AppServices {
+        <<struct, internal>>
+        +httpClient: HTTPClient
+        +baseURL: URL
+        +router: Router
+        +analytics: AnalyticsTracking
+        +tracking: DeliveryTracking?
+        +preferences: Preferences?
+        +locale: Locale
+        +now: closure -> Date
     }
     class User {
         <<struct>>
@@ -952,7 +966,9 @@ classDiagram
         <<protocol>>
     }
 
-    AppComposer *-- Router
+    AppComposer *-- AppServices
+    AppServices *-- Router
+    UserScope o-- AppServices
     AppComposer *-- "0..1" UserScope
     AppComposer *-- ThumbnailLoader
     AppComposer o-- FeatureFlags
@@ -970,8 +986,8 @@ classDiagram
     }
 ```
 
-The feature models `AppComposer` makes, and what each one is given. Only ports cross into a feature; the concrete
-adapter is chosen in `AppComposer`.
+The feature models `AppComposer` and `UserScope` make, and what each one is given. Only ports cross into a feature; the concrete
+adapter is chosen in the composition root.
 
 ```mermaid
 classDiagram
@@ -1038,8 +1054,8 @@ classDiagram
 
     AppComposer ..> SearchModel : makes
     AppComposer ..> ProductDetailModel : makes
-    AppComposer ..> CheckoutModel : makes
-    AppComposer ..> OrderHistoryModel : makes
+    UserScope ..> CheckoutModel : makes
+    UserScope ..> OrderHistoryModel : makes
     AppComposer ..> DeliveryTrackerModel : makes
     AppComposer ..> DeliveryUpdatesModel : makes
     CartModel ..|> CartAdding
@@ -1090,15 +1106,16 @@ should. They make good exercises.
    minor units from its own stock; it could use `CheckoutPricing` too once it builds a `Cart`.
    [CheckoutPricing.swift](../Sources/Checkout/CheckoutPricing.swift), [CheckoutModels.swift](../Sources/CheckoutFeature/CheckoutModels.swift).
 
-6. **`AppComposer` knows too much.** It has fifteen stored properties, an eleven-argument `init`, seven factories, session
-   restore and sign-in, and builds checkout's business data (the hard-coded postcode `"1011 AB"`).
-   Moving the per-user factories (`makeCheckoutModel`, `makeOrderHistoryModel`) onto `UserScope` would remove the
-   `guard let scope = userScope` at the top of each, and the postcode should come from `Preferences.deliveryPostcode`.
+6. **Done: `AppComposer` knew too much.** It had fifteen stored properties and built the per-customer screens behind
+   `guard let scope = userScope`, with a hard-coded postcode. `UserScope` now builds checkout and order history
+   (non-optional: no customer, no scope to ask), both read one `AppServices` value, the delivery-tracking flag is
+   applied once when the composer is made, and the postcode comes from `Preferences.deliveryPostcode`, falling back
+   to the demo customer's. The `init` is still wide: it is the app's outer edge, where tests swap in fakes.
    [AppComposer.swift](../Sources/AppComposition/AppComposer.swift), [UserScope.swift](../Sources/AppComposition/UserScope.swift).
 
-7. **Two clocks in one checkout.** `makeCheckoutModel()` gives `DeliverySlotPolicy` the injected `now` but builds
-   `DiscountPolicy(now: { Date() })`, so a test that pins the time can't pin discount expiry.
-   [AppComposer.swift](../Sources/AppComposition/AppComposer.swift).
+7. **Done: two clocks in one checkout.** The checkout gave `DeliverySlotPolicy` the injected `now` but built
+   `DiscountPolicy(now: { Date() })`, so a test that pinned the time couldn't pin discount expiry. Both now use
+   the injected clock. [UserScope.swift](../Sources/AppComposition/UserScope.swift).
 
 8. **Networking depends on checkout.** `GroceryAPI` imports `Checkout` only so `RemoteOrderSubmitter` can conform to
    `OrderSubmitting` and decode 409/422 into `CheckoutError`. That's a fair choice for an adapter, but it is why the

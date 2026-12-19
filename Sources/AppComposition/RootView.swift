@@ -46,7 +46,7 @@ private struct SignedInView: View {
             .tag(Router.Tab.shop)
 
             NavigationStack(path: $router.ordersPath) {
-                OrdersScreen(composer: composer)
+                OrdersScreen(composer: composer, scope: scope)
                     .toolbar {
                         Button { showingAccount = true } label: { Image(systemName: "person.crop.circle") }
                             .accessibilityLabel(Text("Account", bundle: .module))
@@ -84,9 +84,7 @@ private struct SignedInView: View {
                 ModelHost(model: model) { ProductDetailView(model: $0) }
             }
         case .checkout:
-            if let model = composer.makeCheckoutModel() {
-                ModelHost(model: model) { CheckoutView(model: $0) }
-            }
+            ModelHost(model: scope.makeCheckoutModel()) { CheckoutView(model: $0) }
         case .orderConfirmation(let id):
             OrderConfirmationView(orderID: id, makeTracker: composer.makeDeliveryTrackerModel,
                                   continueShopping: { router.continueShopping() })
@@ -98,6 +96,7 @@ private struct SignedInView: View {
 
 private struct OrdersScreen: View {
     let composer: AppComposer
+    let scope: UserScope
     @State private var model: OrderHistoryModel?
     @State private var deliveryUpdates: DeliveryUpdatesModel?
 
@@ -107,7 +106,7 @@ private struct OrdersScreen: View {
         }
         .onAppear {
             if model == nil {
-                model = composer.makeOrderHistoryModel()
+                model = scope.makeOrderHistoryModel()
                 deliveryUpdates = composer.makeDeliveryUpdatesModel()
             }
         }
