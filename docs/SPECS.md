@@ -2,7 +2,7 @@
 
 What the app does, written as customer stories before any code. Each story has scenarios (acceptance criteria) in
 Given / When / Then form, and the use cases below spell out the steps and every way they can fail. Under each
-scenario, **Checked by** names the tests that prove it, as `File › Suite › Test`. **Not tested yet** marks a gap.
+scenario, **Checked by** names the tests that prove it, as `File › Suite › Test`.
 
 When behaviour changes, change the scenario first, then the test, then the code.
 
@@ -40,7 +40,8 @@ Given the customer has a connection
 When they search for something the shop doesn't sell
 Then the app says there are no results for that query
 
-Not tested yet.
+Checked by:
+- `FeatureTests › Search › Says there are no results when nothing matches`
 
 **Scenario: no connection**
 Given the customer has no connection
@@ -342,9 +343,10 @@ Checked by:
 **Scenario: come back later**
 Given a customer signed in and closed the app
 When they open it again
-Then they're still signed in
+Then they're still signed in, until they sign out
 
-Not tested yet.
+Checked by:
+- `CompositionTests › Composition root › A signed-in customer is still signed in after relaunching, until they sign out`
 
 ## 8. Open a link
 
@@ -462,11 +464,6 @@ Happy path:
 Sad paths:
 - Every product is out of stock: add nothing, and say so.
 - The catalogue can't be reached: leave the cart as it was.
-
-## Not tested yet
-
-- Search with no matches shows the empty state.
-- A signed-in customer stays signed in after relaunching the app.
 
 ## Found while writing these specs
 

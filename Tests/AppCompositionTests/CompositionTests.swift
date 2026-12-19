@@ -5,6 +5,7 @@ import Decorators
 import FakeGroceryAPI
 import CheckoutFeature
 import AppComposition
+import Storage
 
 @MainActor
 @Suite("Composition root")
@@ -25,6 +26,24 @@ struct CompositionRootTests {
         #expect(sut.makeCheckoutModel() == nil)
         sut.signIn(.demo)
         #expect(sut.makeCheckoutModel() != nil)
+    }
+
+    @Test("A signed-in customer is still signed in after relaunching, until they sign out")
+    func staysSignedIn() {
+        let tokens = KeychainTokenStore(service: "test.\(UUID().uuidString)")    // a fresh Keychain item per run
+        defer { tokens.delete(account: User.demo.id.rawValue) }
+        func launch() -> AppComposer {
+            let app = AppComposer(httpClient: FakeGroceryServer(latency: .zero), baseURL: FakeGroceryServer.baseURL, tokenStore: tokens)
+            app.restoreSession()
+            return app
+        }
+
+        launch().signIn(.demo)
+        let relaunched = launch()
+        #expect(relaunched.userScope?.user.id == User.demo.id)
+
+        relaunched.signOut()
+        #expect(launch().userScope == nil)
     }
 
     @Test("Signing out releases the customer's cart and resets navigation")

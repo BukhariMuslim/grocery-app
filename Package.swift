@@ -66,7 +66,7 @@ let package = Package(
             .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
         ], exclude: ["__Snapshots__"]),
         .testTarget(name: "AppCompositionTests", dependencies: [
-            "AppComposition", "CoreModels", "Decorators", "FakeGroceryAPI",
+            "AppComposition", "CoreModels", "Decorators", "FakeGroceryAPI", "Storage",
             "SearchFeature", "ProductDetailFeature", "CartFeature", "CheckoutFeature", "OrderHistoryFeature",
             .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
         ], exclude: ["__Snapshots__"]),

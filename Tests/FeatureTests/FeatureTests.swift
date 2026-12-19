@@ -66,6 +66,14 @@ struct SearchModelTests {
         #expect(sut.phase == .failed(message: "You're offline."))
     }
 
+    @Test("Says there are no results when nothing matches")
+    func noResults() async {
+        let sut = SearchModel(search: ProductSearchSpy(pages: [.empty]), locale: ireland, actions: .init(selectProduct: { _ in }), sleep: { _ in })
+        await sut.search("caviar")
+        #expect(sut.phase == .empty)
+        #expect(sut.rows.isEmpty)
+    }
+
     @Test("Row badges follow stock", arguments: [(0, ProductRowViewData.Badge.soldOut), (2, .lowStock(count: 2))])
     func badge(stock: Int, expected: ProductRowViewData.Badge) {
         let product = Product(id: "milk", name: "Milk", price: Money(1.19), stock: stock)
