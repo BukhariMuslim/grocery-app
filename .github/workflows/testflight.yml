@@ -1,0 +1,55 @@
+name: TestFlight
+
+# Archives and uploads to TestFlight when a version tag is pushed (git tag v1.0.0 && git push --tags).
+# Off until these repository secrets and variables exist (Settings → Secrets and variables → Actions):
+#   secrets:   ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY (App Store Connect API key, App Manager role),
+#              APPLE_TEAM_ID
+#   variables: BUNDLE_ID (an App ID registered to your team, replacing com.example.grocery)
+# Without them the job logs what's missing and stops without failing.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  upload:
+    name: Archive and upload
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      HAS_CREDENTIALS: ${{ secrets.ASC_PRIVATE_KEY != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' && vars.BUNDLE_ID != '' }}
+    steps:
+      - name: Check credentials
+        if: env.HAS_CREDENTIALS != 'true'
+        run: |
+          echo "::notice::TestFlight upload skipped: add ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY, APPLE_TEAM_ID secrets and a BUNDLE_ID variable to turn it on."
+
+      - uses: actions/checkout@v4
+        if: env.HAS_CREDENTIALS == 'true'
+
+      - name: Write App Store Connect key
+        if: env.HAS_CREDENTIALS == 'true'
+        env:
+          ASC_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          echo "$ASC_KEY" > "$RUNNER_TEMP/AuthKey.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+
+      - name: Archive and upload
+        if: env.HAS_CREDENTIALS == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          BUNDLE_ID: ${{ vars.BUNDLE_ID }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: scripts/upload-testflight.sh
+
+      - name: Keep dSYMs
+        if: env.HAS_CREDENTIALS == 'true' && success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dSYMs
+          path: build/GroceryApp.xcarchive/dSYMs

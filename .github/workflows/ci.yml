@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build and test (iOS 27.2)
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      # The image defaults to 27.1; use the same Xcode the project is developed with.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=27.2
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode
+        run: xcodebuild -version
+
+      - uses: actions/cache@v4
+        with:
+          path: build/spm
+          key: spm-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Package tests on macOS (fast compile and logic check)
+        run: if [ -d Tests ]; then swift test --parallel; else echo "No test targets yet."; fi
+
+      - name: All tests on the iOS simulator, then build the app
+        run: scripts/test.sh
+
+      - name: Keep test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: build/*.xcresult
+          retention-days: 14
+
+      # Snapshot references are recorded on this runner's simulator. When any are missing, the run
+      # records them and fails; download this artifact, commit the images, and run again.
+      - name: Keep snapshot references
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshot-references
+          path: |
+            Tests/SnapshotTests/__Snapshots__
+            Tests/AppCompositionTests/__Snapshots__
+          if-no-files-found: ignore
+          retention-days: 14
