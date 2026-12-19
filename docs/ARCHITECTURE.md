@@ -397,6 +397,14 @@ classDiagram
         slotUnavailable
         discountRejected
     }
+    class CheckoutPricing {
+        <<struct>>
+        +items: Money
+        +delivery: Money
+        +discount: Money?
+        +total: Money
+        +init(cart, slot, delivery, discount, policy)
+    }
     class ReorderService {
         <<struct>>
         -catalogue: CatalogueQuerying
@@ -442,6 +450,8 @@ classDiagram
     ExpressDelivery ..|> DeliveryOption
     DiscountPolicy --> DiscountCode
     DiscountPolicy --> DiscountError
+    CheckoutPricing --> DeliveryOption
+    CheckoutPricing --> DiscountPolicy
     PlaceOrderUseCase o-- OrderSubmitting
     PlaceOrderUseCase o-- AnalyticsTracking
     PlaceOrderUseCase --> PlaceOrderRequest
@@ -458,7 +468,8 @@ classDiagram
 
 Files: [`DeliveryOption.swift`](../Sources/Checkout/DeliveryOption.swift), [`DeliverySlotPolicy.swift`](../Sources/Checkout/DeliverySlotPolicy.swift),
 [`DiscountPolicy.swift`](../Sources/Checkout/DiscountPolicy.swift), [`Ordering.swift`](../Sources/Checkout/Ordering.swift),
-[`Reorder.swift`](../Sources/Checkout/Reorder.swift), [`Payment.swift`](../Sources/Checkout/Payment.swift).
+[`CheckoutPricing.swift`](../Sources/Checkout/CheckoutPricing.swift), [`Reorder.swift`](../Sources/Checkout/Reorder.swift),
+[`Payment.swift`](../Sources/Checkout/Payment.swift).
 
 ### Checkout screen models (`CheckoutFeature`)
 
@@ -480,6 +491,7 @@ classDiagram
         -cart: closure -> Cart
         -onPlaced: closure of Order async -> Void
         +canPlaceOrder: Bool
+        +pricing: CheckoutPricing
         +totalText: String
         +placeOrderTapped() async
     }
@@ -534,6 +546,7 @@ classDiagram
     CheckoutModel o-- CheckoutSession
     CheckoutModel o-- PlaceOrderUseCase
     CheckoutModel o-- DiscountPolicy
+    CheckoutModel ..> CheckoutPricing : formats
     SlotPickerModel o-- CheckoutSession
     PaymentPickerModel o-- CheckoutSession
     PromoCodeModel o-- CheckoutSession
@@ -1070,11 +1083,12 @@ should. They make good exercises.
    `placeOrderTapped()`. Now one `discount: AppliedDiscount?` holds both the code as entered and its rule, so they
    can't get out of step. [CheckoutModels.swift](../Sources/CheckoutFeature/CheckoutModels.swift).
 
-5. **`CheckoutModel` knows too much.** Besides orchestrating, it prices the order itself (`deliveryFee`,
-   `discountText`, `totalText` each re-apply `DiscountPolicy` and `DeliveryOption.fee`) and maps every
-   `CheckoutError` to copy. The client-side total is a pure function of cart, slot, delivery and code: a
-   `CheckoutPricing` value in `Checkout` would be testable without a view model and reusable by the fake server
-   (see 2). [CheckoutModels.swift](../Sources/CheckoutFeature/CheckoutModels.swift).
+5. **Done: `CheckoutModel` priced the order itself.** `deliveryFee`, `discountText` and `totalText` each re-applied
+   `DiscountPolicy` and `DeliveryOption.fee`. The price is now a pure `CheckoutPricing` value in `Checkout`, tested
+   on its own, and adding up like `Order.total`; the model builds one from the session and only formats it. Mapping
+   `CheckoutError` to copy stays in the model, since that's presentation. The fake server still totals orders in
+   minor units from its own stock; it could use `CheckoutPricing` too once it builds a `Cart`.
+   [CheckoutPricing.swift](../Sources/Checkout/CheckoutPricing.swift), [CheckoutModels.swift](../Sources/CheckoutFeature/CheckoutModels.swift).
 
 6. **`AppComposer` knows too much.** It has fifteen stored properties, an eleven-argument `init`, seven factories, session
    restore and sign-in, and builds checkout's business data (the hard-coded postcode `"1011 AB"`).

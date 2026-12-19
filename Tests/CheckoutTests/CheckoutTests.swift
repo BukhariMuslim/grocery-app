@@ -21,6 +21,51 @@ struct DeliveryOptionTests {
     }
 }
 
+@Suite("Pricing an order at checkout")
+struct CheckoutPricingTests {
+    private let policy = DiscountPolicy(now: { Date(timeIntervalSince1970: 1_800_000_000) })
+    private let slot = DeliverySlot(id: "slot-1", start: .distantFuture, end: .distantFuture, fee: Money(3.99))
+    private let welcome = DiscountCode.percent(10, expires: .distantFuture, minimumSpend: Money(20))
+
+    private func cart(_ price: Double) -> Cart {
+        var cart = Cart()
+        try? cart.add("milk", name: "Milk", price: Money(price))
+        return cart
+    }
+
+    @Test("Delivery is zero until a slot is chosen")
+    func noSlot() {
+        let sut = CheckoutPricing(cart: cart(40), slot: nil, delivery: StandardDelivery(), discount: nil, policy: policy)
+        #expect(sut.delivery == .zero)
+        #expect(sut.total == Money(40))
+    }
+
+    @Test("Adds the delivery option's fee for the slot", arguments: [
+        (40.0, false, 43.99),
+        (60.0, false, 60.0),        // standard is free over €50
+        (60.0, true, 69.99),        // express is always €9.99
+    ])
+    func delivery(items: Double, express: Bool, total: Double) {
+        let option: any DeliveryOption = express ? ExpressDelivery() : StandardDelivery()
+        let sut = CheckoutPricing(cart: cart(items), slot: slot, delivery: option, discount: nil, policy: policy)
+        #expect(sut.total == Money(total))
+    }
+
+    @Test("Takes the discount off the items, then adds delivery")
+    func discount() {
+        let sut = CheckoutPricing(cart: cart(40), slot: slot, delivery: StandardDelivery(), discount: welcome, policy: policy)
+        #expect(sut.discount == Money(4))
+        #expect(sut.total == Money(39.99))
+    }
+
+    @Test("A code the policy refuses takes nothing off")
+    func refusedCode() {
+        let sut = CheckoutPricing(cart: cart(10), slot: slot, delivery: StandardDelivery(), discount: welcome, policy: policy)
+        #expect(sut.discount == nil)
+        #expect(sut.total == Money(13.99))
+    }
+}
+
 @Suite("Placing an order")
 struct PlaceOrderTests {
     @Test("Submits the cart and tracks the order")
