@@ -20,7 +20,8 @@ public nonisolated struct User: Hashable, Sendable {
 /// The app-wide services `AppComposer` and each `UserScope` build screens from.
 struct AppServices {
     let httpClient: HTTPClient
-    let baseURL: URL
+    /// The grocery API through `httpClient`, for requests that need no customer.
+    let api: GroceryAPIClient
     let router: Router
     let analytics: AnalyticsTracking
     /// Nil when the delivery-tracking flag is off or there's no tracking service.
@@ -44,6 +45,8 @@ public final class UserScope {
     public let orderStore: OrderStore?
     /// Requests that need the customer's token: orders, placing an order.
     public let authenticatedClient: HTTPClient
+    /// The grocery API through `authenticatedClient`.
+    private let authenticatedAPI: GroceryAPIClient
     private let services: AppServices
 
     init(user: User, services: AppServices, cartStore: CartStore, orderStore: OrderStore?,
@@ -54,6 +57,7 @@ public final class UserScope {
         cart = CartModel(store: cartStore, recommendations: recommendations, locale: services.locale)
         let token = user.token
         authenticatedClient = AuthenticatedHTTPClient(decoratee: services.httpClient, tokenProvider: { token })
+        authenticatedAPI = services.api.sending(through: authenticatedClient)
     }
 
     /// The saved delivery postcode, read for each checkout so a change applies to the next one.
@@ -64,11 +68,11 @@ public final class UserScope {
         let policy = DiscountPolicy(now: services.now)
         let cart = self.cart
         let router = services.router
-        let placer = RemoteOrderPlacer(client: authenticatedClient, baseURL: services.baseURL)
+        let placer = RemoteOrderPlacer(api: authenticatedAPI)
         return CheckoutModel(
             session: session,
             slot: SlotPickerModel(session: session,
-                                  loader: RemoteDeliverySlotLoader(client: services.httpClient, baseURL: services.baseURL),
+                                  loader: RemoteDeliverySlotLoader(api: services.api),
                                   policy: DeliverySlotPolicy(now: services.now, calendar: DeliverySlotPolicy.storeCalendar()),
                                   itemsTotal: { cart.cart.total }, postcode: deliveryPostcode, locale: services.locale),
             payment: PaymentPickerModel(session: session),
@@ -86,10 +90,10 @@ public final class UserScope {
 
     public func makeOrderHistoryModel() -> OrderHistoryModel {
         let reorder = ReorderService(catalogue: RemoteCatalogueQuery(
-            availability: RemoteAvailability(client: services.httpClient, baseURL: services.baseURL)))
+            availability: RemoteAvailability(api: services.api)))
         let cart = self.cart
         return OrderHistoryModel(
-            loader: RemoteOrderHistory(client: authenticatedClient, baseURL: services.baseURL), store: orderStore,
+            loader: RemoteOrderHistory(api: authenticatedAPI), store: orderStore,
             tracking: services.tracking, locale: services.locale, now: services.now,
             reorder: { order in
                 let past = PastOrder(id: order.id, placedAt: order.placedAt,

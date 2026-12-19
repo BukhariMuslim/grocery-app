@@ -2,10 +2,22 @@ import Foundation
 import CoreModels
 import HTTP
 
-/// Shared plumbing: send an endpoint, map transport errors to `LoadError`.
-struct GroceryAPIClient: Sendable {
-    let client: HTTPClient
-    let baseURL: URL
+/// One grocery API: the HTTP client to send through and the base URL. Made once by the composition root and passed
+/// to every `Remote…` adapter, so where the API lives is decided in one place. Sends an endpoint and maps transport
+/// errors to `LoadError`.
+public struct GroceryAPIClient: Sendable {
+    public let client: HTTPClient
+    public let baseURL: URL
+
+    public init(client: HTTPClient, baseURL: URL) {
+        self.client = client
+        self.baseURL = baseURL
+    }
+
+    /// The same API, sending through another client (one that signs requests, say).
+    public func sending(through client: HTTPClient) -> GroceryAPIClient {
+        GroceryAPIClient(client: client, baseURL: baseURL)
+    }
 
     func send(_ endpoint: Endpoint) async throws(LoadError) -> (Data, HTTPURLResponse) {
         do {
@@ -19,8 +31,8 @@ struct GroceryAPIClient: Sendable {
 public final class RemoteProductLoader: ProductLoader {
     private let api: GroceryAPIClient
 
-    public init(client: HTTPClient, baseURL: URL) {
-        api = GroceryAPIClient(client: client, baseURL: baseURL)
+    public init(api: GroceryAPIClient) {
+        self.api = api
     }
 
     public func load(_ id: ProductID) async throws(LoadError) -> Product {
@@ -32,8 +44,8 @@ public final class RemoteProductLoader: ProductLoader {
 public final class RemoteProductSearch: ProductSearch {
     private let api: GroceryAPIClient
 
-    public init(client: HTTPClient, baseURL: URL) {
-        api = GroceryAPIClient(client: client, baseURL: baseURL)
+    public init(api: GroceryAPIClient) {
+        self.api = api
     }
 
     public func search(_ query: String, cursor: String?) async throws(LoadError) -> SearchPage {
@@ -46,8 +58,8 @@ public final class RemoteProductSearch: ProductSearch {
 public final class RemoteDeliverySlotLoader: DeliverySlotLoading {
     private let api: GroceryAPIClient
 
-    public init(client: HTTPClient, baseURL: URL) {
-        api = GroceryAPIClient(client: client, baseURL: baseURL)
+    public init(api: GroceryAPIClient) {
+        self.api = api
     }
 
     public func slots(for postcode: String) async throws(LoadError) -> [DeliverySlot] {
@@ -59,8 +71,8 @@ public final class RemoteDeliverySlotLoader: DeliverySlotLoading {
 public final class RemoteOrderHistory: OrderHistoryLoading {
     private let api: GroceryAPIClient
 
-    public init(client: HTTPClient, baseURL: URL) {
-        api = GroceryAPIClient(client: client, baseURL: baseURL)
+    public init(api: GroceryAPIClient) {
+        self.api = api
     }
 
     public func orders(cursor: String?) async throws(LoadError) -> OrderPage {
@@ -73,8 +85,8 @@ public final class RemoteOrderHistory: OrderHistoryLoading {
 public final class RemoteRecommendations: RecommendationLoading {
     private let api: GroceryAPIClient
 
-    public init(client: HTTPClient, baseURL: URL) {
-        api = GroceryAPIClient(client: client, baseURL: baseURL)
+    public init(api: GroceryAPIClient) {
+        self.api = api
     }
 
     public func recommendations(for cart: Cart) async throws -> [Product] {
@@ -87,8 +99,8 @@ public final class RemoteRecommendations: RecommendationLoading {
 public final class RemoteAvailability: Sendable {
     private let api: GroceryAPIClient
 
-    public init(client: HTTPClient, baseURL: URL) {
-        api = GroceryAPIClient(client: client, baseURL: baseURL)
+    public init(api: GroceryAPIClient) {
+        self.api = api
     }
 
     public func availability(of products: [ProductID]) async throws -> [ProductID: (stock: Int, price: Money)] {
@@ -129,9 +141,8 @@ public final class RemoteOrderPlacer: Sendable {
     private let api: GroceryAPIClient
     private let makeIdempotencyKey: @Sendable () -> String
 
-    public init(client: HTTPClient, baseURL: URL,
-                makeIdempotencyKey: @escaping @Sendable () -> String = { UUID().uuidString }) {
-        api = GroceryAPIClient(client: client, baseURL: baseURL)
+    public init(api: GroceryAPIClient, makeIdempotencyKey: @escaping @Sendable () -> String = { UUID().uuidString }) {
+        self.api = api
         self.makeIdempotencyKey = makeIdempotencyKey
     }
 
