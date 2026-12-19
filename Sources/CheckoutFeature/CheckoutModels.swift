@@ -214,8 +214,9 @@ public final class CheckoutModel {
         isPlacingOrder = true
         defer { isPlacingOrder = false }
         do {
-            let order = try await placeOrder.execute(cart(), slot: session.slot?.id, delivery: session.delivery,
-                                                     discountCode: session.discount?.code)
+            let request = try PlaceOrderRequest(cart: cart(), slot: session.slot?.id, delivery: session.delivery,
+                                                discountCode: session.discount?.code)
+            let order = try await placeOrder.execute(request)
             errorMessage = nil
             await onPlaced(order)
         } catch CheckoutError.outOfStock(let ids) {

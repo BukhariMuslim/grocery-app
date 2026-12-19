@@ -29,26 +29,24 @@ struct PlaceOrderTests {
         let analytics = AnalyticsSpy()
         let sut = PlaceOrderUseCase(orders: orders, analytics: analytics)
 
-        let order = try await sut.execute(.sample(), slot: "slot-1", delivery: StandardDelivery(), discountCode: nil)
+        let order = try await sut.execute(PlaceOrderRequest(cart: .sample(), slot: "slot-1"))
 
         #expect(order.id == "A-1001")
         #expect(orders.submitted.map(\.slot) == ["slot-1"])
         #expect(analytics.events == ["order_placed"])
     }
 
-    @Test("Rejects an empty cart without submitting")
-    func emptyCart() async {
-        let orders = OrderSubmitterSpy()
-        await #expect(throws: CheckoutError.emptyCart) {
-            try await PlaceOrderUseCase(orders: orders).execute(Cart(), slot: "slot-1", delivery: StandardDelivery(), discountCode: nil)
+    @Test("Can't make an order request for an empty cart")
+    func emptyCart() {
+        #expect(throws: CheckoutError.emptyCart) {
+            try PlaceOrderRequest(cart: Cart(), slot: "slot-1")
         }
-        #expect(orders.submitted.isEmpty)
     }
 
-    @Test("Rejects a missing delivery slot")
-    func noSlot() async {
-        await #expect(throws: CheckoutError.noDeliverySlot) {
-            try await PlaceOrderUseCase(orders: OrderSubmitterSpy()).execute(.sample(), slot: nil, delivery: StandardDelivery(), discountCode: nil)
+    @Test("Can't make an order request without a delivery slot")
+    func noSlot() {
+        #expect(throws: CheckoutError.noDeliverySlot) {
+            try PlaceOrderRequest(cart: .sample(), slot: nil)
         }
     }
 }
@@ -155,9 +153,9 @@ private extension Cart {
 private final class OrderSubmitterSpy: OrderSubmitting, @unchecked Sendable {
     private(set) var submitted: [(cart: Cart, slot: DeliverySlotID)] = []
 
-    func submit(_ cart: Cart, slot: DeliverySlotID, delivery: any DeliveryOption, discountCode: String?) async throws -> Order {
-        submitted.append((cart, slot))
-        return Order(id: "A-1001", placedAt: .distantPast, lines: cart.lines, slotID: slot)
+    func submit(_ request: PlaceOrderRequest) async throws -> Order {
+        submitted.append((request.cart, request.slot))
+        return Order(id: "A-1001", placedAt: .distantPast, lines: request.cart.lines, slotID: request.slot)
     }
 }
 
