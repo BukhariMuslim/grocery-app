@@ -84,3 +84,4 @@ python3 scripts/update-strings.py
 
 `docs/SPECS.md` has the customer stories, scenarios and use cases, each with the tests that check it.
 `docs/COURSE-MAP.md` lists which course adds which part.
+`docs/ARCHITECTURE.md` maps the modules, models and classes in Mermaid diagrams, with a list of what could be improved.
