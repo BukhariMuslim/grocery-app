@@ -30,6 +30,18 @@ git switch -c my-app checkpoint/3-persistence                          # start t
 git diff checkpoint/3-persistence checkpoint/4-ui-and-presentation   # everything that course adds
 ```
 
+Each course's last lesson ends with a **Build it** step: write the part yourself, then bring in that course's
+reference tests and run them. They use only the public API, so they check your code, not this one:
+
+```bash
+git restore --source checkpoint/4-ui-and-presentation -- Package.swift Tests
+swift test
+```
+
+Shipping iOS Apps, the eighth course, adds no code: it explains how the finished app would reach customers, using
+`.github/workflows/ci.yml` and `testflight.yml` here as examples. The TestFlight workflow stays off without App Store
+Connect secrets, and the Release build's `https://api.example.com` is a placeholder with no server behind it.
+
 Every checkpoint builds and passes its tests on CI. This README describes the finished app on `main`;
 the parts a checkpoint doesn't have yet are added by later courses.
 

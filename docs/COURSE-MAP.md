@@ -14,7 +14,7 @@ each course (see the README). They sit on their own line of history, one commit 
 | 5 | Testing in Swift | `DeliverySlotPolicy` (injected clock), `NotificationPermission` + `DeliveryUpdatesModel`, leak tests, snapshot tests (swift-snapshot-testing), acceptance tests and screen snapshots through `AppComposer` (`Tests/AppCompositionTests`), no `@testable` (tests use the public API), random/parallel tests, `scripts/test.sh`, `flaky.sh`, `coverage.sh` | built |
 | 6 | Composition and Design Patterns | `AppComposition` module (the app target holds only `@main`): `AppComposer` with lifetimes (app-wide, `UserScope` per customer, per-flow checkout), `Decorators` (caching, fallback, logging, tracked search), cart recommendations with `NoRecommendations`, `LegacyDeliveryTrackingAdapter`, `Route`/`Router`, deep links (`grocery://`), `FeatureFlags`, sign in and out | built |
 | 7 | Swift Concurrency and Memory | `ThumbnailLoader` shares in-flight downloads, live delivery tracking (`DeliveryTracking.updates(for:)`, `DeliveryTrackerModel`) with leak tests, `async let` on the Orders screen, `SwiftDataOrderStore` as a model actor | built |
-| 8 | Shipping iOS Apps | xcconfig files, CI scripts and workflows, logging, MetricKit | planned |
+| 8 | Shipping iOS Apps | Nothing new: explains CI, configurations, delivery and monitoring, using `ci.yml` and `testflight.yml` (off without App Store Connect secrets) as examples | explained, not built |
 
 ## Shared model (every course uses these exact types)
 
