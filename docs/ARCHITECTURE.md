@@ -356,6 +356,7 @@ classDiagram
     class DiscountCode {
         <<enum>>
         percent(Int, expires: Date, minimumSpend: Money)
+        +known$ [String: DiscountCode]
     }
     class DiscountError {
         <<enum>>
@@ -1042,11 +1043,11 @@ should. They make good exercises.
    the server and the app agree. [FakeGroceryServer.swift](../Sources/FakeGroceryAPI/FakeGroceryServer.swift),
    [Checkout/](../Sources/Checkout).
 
-3. **Discount codes live in three places.** `WELCOME10` is a literal in `AppComposer.makeCheckoutModel()`, again in
-   `FakeGroceryServer.discountCodes`, and `PromoCodeModel` validates against the composer's dictionary before the
-   server validates it again. The client copy can drift from the server. A `DiscountCode` lookup port (or a
-   validate-code endpoint) would make the server the only source. [AppComposer.swift](../Sources/AppComposition/AppComposer.swift),
-   [CheckoutModels.swift](../Sources/CheckoutFeature/CheckoutModels.swift).
+3. **Done: discount codes lived in two places.** `WELCOME10` used to be a literal in both
+   `AppComposer.makeCheckoutModel()` and `FakeGroceryServer`, so a code could be valid on one side and unknown on the
+   other. Both now read `DiscountCode.known` in `Checkout`. The app still checks a code before the server does,
+   from its own copy of the table; with a real backend that table would come from the server (a lookup port or a
+   validate-code endpoint) instead of being compiled in. [DiscountPolicy.swift](../Sources/Checkout/DiscountPolicy.swift).
 
 4. **`CheckoutSession` holds the discount twice.** `discountCode: DiscountCode?` (for pricing) and
    `promoCode: String?` (for the server) must be set and cleared together, and that is done by hand in each branch of
@@ -1060,7 +1061,7 @@ should. They make good exercises.
    (see 2). [CheckoutModels.swift](../Sources/CheckoutFeature/CheckoutModels.swift).
 
 6. **`AppComposer` knows too much.** It has fifteen stored properties, an eleven-argument `init`, seven factories, session
-   restore and sign-in, and builds checkout's business data (the discount table, the hard-coded postcode `"1011 AB"`).
+   restore and sign-in, and builds checkout's business data (the hard-coded postcode `"1011 AB"`).
    Moving the per-user factories (`makeCheckoutModel`, `makeOrderHistoryModel`) onto `UserScope` would remove the
    `guard let scope = userScope` at the top of each, and the postcode should come from `Preferences.deliveryPostcode`.
    [AppComposer.swift](../Sources/AppComposition/AppComposer.swift), [UserScope.swift](../Sources/AppComposition/UserScope.swift).

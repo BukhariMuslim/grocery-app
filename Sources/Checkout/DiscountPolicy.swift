@@ -5,6 +5,14 @@ public enum DiscountCode: Hashable, Sendable {
     case percent(Int, expires: Date, minimumSpend: Money)
 }
 
+extension DiscountCode {
+    /// The codes the store accepts, keyed by what the customer types (upper case). The app's promo field and the
+    /// fake server both read this one table, so a code can't be valid on one side and unknown on the other.
+    public static let known: [String: DiscountCode] = [
+        "WELCOME10": .percent(10, expires: .distantFuture, minimumSpend: Money(20)),
+    ]
+}
+
 public enum DiscountError: Error, Equatable, Sendable {
     case expired
     case belowMinimumSpend(Money)

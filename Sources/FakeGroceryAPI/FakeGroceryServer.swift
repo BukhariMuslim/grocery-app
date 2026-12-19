@@ -172,11 +172,9 @@ public final class FakeGroceryServer: HTTPClient, @unchecked Sendable {
         return DeliverySlotPolicy(now: now, calendar: DeliverySlotPolicy.storeCalendar()).isBookable(domain)
     }
 
-    private static let discountCodes = ["WELCOME10": DiscountCode.percent(10, expires: .distantFuture, minimumSpend: Money(20))]
-
     /// The discount in cents; nil when the code is unknown or `DiscountPolicy` refuses it for these items.
     private func discountMinor(_ code: String, itemsTotalMinor: Int) -> Int? {
-        guard let discount = Self.discountCodes[code.uppercased()] else { return nil }
+        guard let discount = DiscountCode.known[code.uppercased()] else { return nil }
         let items = Money(minorUnits: itemsTotalMinor, currency: .eur)
         guard let discounted = try? DiscountPolicy(now: now).apply(discount, to: items) else { return nil }
         return (items - discounted).minorUnits
