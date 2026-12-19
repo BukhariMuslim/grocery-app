@@ -82,6 +82,19 @@ public final class RemoteOrderHistory: OrderHistoryLoading {
     }
 }
 
+public final class RemoteRecommendations: RecommendationLoading {
+    private let api: GroceryAPIClient
+
+    public init(api: GroceryAPIClient) {
+        self.api = api
+    }
+
+    public func recommendations(for cart: Cart) async throws -> [Product] {
+        let (data, response) = try await api.send(GroceryEndpoints.recommendations(for: cart.lines.map(\.productID)))
+        return try ResponseMapper.decode([ProductDTO].self, from: data, response).map { $0.toDomain() }
+    }
+}
+
 /// Current stock and price for products, never from cache. `RemoteCatalogueQuery` in AppComposition adapts it for reorder.
 public final class RemoteAvailability: Sendable {
     private let api: GroceryAPIClient

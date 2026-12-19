@@ -24,8 +24,10 @@ struct ScreenSnapshotTests {
 
     private func makeComposer() -> AppComposer {
         let server = FakeGroceryServer(latency: .zero, now: { Self.now })
-        return AppComposer(httpClient: server, baseURL: FakeGroceryServer.baseURL,
-                           locale: Locale(identifier: "en_IE"), now: { Self.now })
+        let composer = AppComposer(httpClient: server, baseURL: FakeGroceryServer.baseURL,
+                                   locale: Locale(identifier: "en_IE"), now: { Self.now })
+        composer.signIn(.demo)
+        return composer
     }
 
     private func assertScreen<V: View>(_ screen: V, testName: String = #function) {
@@ -35,7 +37,7 @@ struct ScreenSnapshotTests {
 
     private func addToCart(_ ids: [ProductID], with composer: AppComposer) async throws {
         for id in ids {
-            let detail = composer.makeProductDetailModel(id: id)
+            let detail = try #require(composer.makeProductDetailModel(id: id))
             await detail.onAppear()
             await detail.addToCart()
         }
@@ -43,14 +45,14 @@ struct ScreenSnapshotTests {
 
     @Test("Shop: every product before the customer types")
     func shop() async {
-        let search = makeComposer().makeSearchModel(onSelect: { _ in })
+        let search = makeComposer().makeSearchModel()
         await search.onAppear()
         assertScreen(SearchView(model: search))
     }
 
     @Test("Product detail")
     func productDetail() async throws {
-        let detail = makeComposer().makeProductDetailModel(id: "eggs")
+        let detail = try #require(makeComposer().makeProductDetailModel(id: "eggs"))
         await detail.onAppear()
         assertScreen(ProductDetailView(model: detail))
     }
@@ -59,7 +61,7 @@ struct ScreenSnapshotTests {
     func cart() async throws {
         let composer = makeComposer()
         try await addToCart(["milk", "eggs", "eggs"], with: composer)
-        let cart = composer.cart
+        let cart = try #require(composer.cart)
         await cart.onAppear()
         assertScreen(CartView(model: cart, checkout: {}))
     }
@@ -68,7 +70,7 @@ struct ScreenSnapshotTests {
     func checkout() async throws {
         let composer = makeComposer()
         try await addToCart(["milk"], with: composer)
-        let checkout = composer.makeCheckoutModel(onPlaced: { _ in })
+        let checkout = try #require(composer.userScope).makeCheckoutModel()
         await checkout.slot.onAppear()
         let slot = try #require(checkout.slot.days.flatMap(\.slots).first { checkout.slot.isBookable($0) })
         checkout.slot.select(slot)
@@ -78,7 +80,7 @@ struct ScreenSnapshotTests {
 
     @Test("Order history")
     func orders() async throws {
-        let history = makeComposer().makeOrderHistoryModel()
+        let history = try #require(makeComposer().userScope).makeOrderHistoryModel()
         await history.load()
         assertScreen(OrderHistoryView(model: history))
     }

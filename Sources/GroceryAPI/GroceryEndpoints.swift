@@ -32,6 +32,11 @@ public enum GroceryEndpoints {
                  cachePolicy: .reloadIgnoringLocalCacheData)
     }
 
+    public static func recommendations(for ids: [ProductID]) -> Endpoint {
+        Endpoint(path: "v1/recommendations",
+                 queryItems: [URLQueryItem(name: "ids", value: ids.map(\.rawValue).joined(separator: ","))])
+    }
+
     public static func orders(cursor: String?) -> Endpoint {
         Endpoint(path: "v1/orders", queryItems: cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? [],
                  cachePolicy: .reloadIgnoringLocalCacheData)

@@ -94,6 +94,17 @@
         }
       }
     },
+    "Arriving %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aankomst %@"
+          }
+        }
+      }
+    },
     "Being picked": {
       "extractionState": "manual",
       "localizations": {

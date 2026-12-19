@@ -7,100 +7,107 @@ import CartFeature
 import CheckoutFeature
 import OrderHistoryFeature
 
-/// The whole app: three tabs. The app target only creates this with `AppComposer.live()`.
+/// The whole app: sign-in, then the tabs. The app target only creates this with `AppComposer.live()`.
 public struct RootView: View {
     let composer: AppComposer
-    @State private var tab = Tab.shop
-
-    enum Tab: Hashable { case shop, orders, cart }
 
     public init(composer: AppComposer) {
         self.composer = composer
     }
 
     public var body: some View {
-        TabView(selection: $tab) {
-            ShopTab(composer: composer)
-                .tabItem { Label(String(localized: "Shop", bundle: .module), systemImage: "basket") }
-                .tag(Tab.shop)
-            OrdersTab(composer: composer)
-                .tabItem { Label(String(localized: "Orders", bundle: .module), systemImage: "list.bullet.rectangle") }
-                .tag(Tab.orders)
-            CartTab(composer: composer, continueShopping: { tab = .shop })
-                .tabItem { Label(String(localized: "Cart", bundle: .module), systemImage: "cart") }
-                .badge(composer.cart.itemCount)
-                .tag(Tab.cart)
+        Group {
+            if let scope = composer.userScope {
+                SignedInView(composer: composer, router: composer.router, scope: scope)
+            } else {
+                SignInView(signIn: { composer.signIn(.demo) })
+            }
         }
+        .onOpenURL { composer.router.open($0) }
     }
 }
 
-private struct ShopTab: View {
+private struct SignedInView: View {
     let composer: AppComposer
-    @State private var selected: ProductID?
+    @Bindable var router: Router
+    let scope: UserScope
     @State private var search: SearchModel?
+    @State private var showingAccount = false
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let search { SearchView(model: search) } else { ProgressView() }
+        TabView(selection: $router.tab) {
+            NavigationStack(path: $router.shopPath) {
+                Group {
+                    if let search { SearchView(model: search) }
+                }
+                .navigationDestination(for: Route.self) { destination($0) }
             }
-            .navigationDestination(item: $selected) { id in
-                ModelHost(model: composer.makeProductDetailModel(id: id)) { ProductDetailView(model: $0) }
+            .tabItem { Label(String(localized: "Shop", bundle: .module), systemImage: "basket") }
+            .tag(Router.Tab.shop)
+
+            NavigationStack(path: $router.ordersPath) {
+                OrdersScreen(composer: composer, scope: scope)
+                    .toolbar {
+                        Button { showingAccount = true } label: { Image(systemName: "person.crop.circle") }
+                            .accessibilityLabel(Text("Account", bundle: .module))
+                            .accessibilityIdentifier("account.open")
+                    }
+                    .navigationDestination(for: Route.self) { destination($0) }
             }
+            .tabItem { Label(String(localized: "Orders", bundle: .module), systemImage: "list.bullet.rectangle") }
+            .tag(Router.Tab.orders)
+
+            NavigationStack(path: $router.cartPath) {
+                CartView(model: scope.cart, checkout: { router.show(.checkout) })
+                    .navigationDestination(for: Route.self) { destination($0) }
+            }
+            .tabItem { Label(String(localized: "Cart", bundle: .module), systemImage: "cart") }
+            .badge(scope.cart.itemCount)
+            .tag(Router.Tab.cart)
         }
         .onAppear {
-            if search == nil { search = composer.makeSearchModel(onSelect: { selected = $0 }) }
+            if search == nil { search = composer.makeSearchModel() }
+        }
+        .sheet(isPresented: $showingAccount) {
+            AccountView(name: scope.user.name, signOut: {
+                showingAccount = false
+                composer.signOut()
+            })
+        }
+    }
+
+    @ViewBuilder
+    private func destination(_ route: Route) -> some View {
+        switch route {
+        case .product(let id):
+            if let model = composer.makeProductDetailModel(id: id) {
+                ModelHost(model: model) { ProductDetailView(model: $0) }
+            }
+        case .checkout:
+            ModelHost(model: scope.makeCheckoutModel()) { CheckoutView(model: $0) }
+        case .orderConfirmation(let id):
+            OrderConfirmationView(orderID: id, continueShopping: { router.continueShopping() })
+        case .cart, .orders:
+            EmptyView()     // tabs, not pushed screens
         }
     }
 }
 
-private struct OrdersTab: View {
+private struct OrdersScreen: View {
     let composer: AppComposer
+    let scope: UserScope
     @State private var model: OrderHistoryModel?
     @State private var deliveryUpdates: DeliveryUpdatesModel?
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let model { OrderHistoryView(model: model, deliveryUpdates: deliveryUpdates) } else { ProgressView() }
-            }
+        Group {
+            if let model { OrderHistoryView(model: model, deliveryUpdates: deliveryUpdates) } else { ProgressView() }
         }
         .onAppear {
             if model == nil {
-                model = composer.makeOrderHistoryModel()
+                model = scope.makeOrderHistoryModel()
                 deliveryUpdates = composer.makeDeliveryUpdatesModel()
             }
-        }
-    }
-}
-
-private struct CartTab: View {
-    let composer: AppComposer
-    let continueShopping: () -> Void
-    @State private var path: [CartRoute] = []
-
-    enum CartRoute: Hashable {
-        case checkout
-        case confirmation(OrderID)
-    }
-
-    var body: some View {
-        NavigationStack(path: $path) {
-            CartView(model: composer.cart, checkout: { path.append(.checkout) })
-                .navigationDestination(for: CartRoute.self) { route in
-                    switch route {
-                    case .checkout:
-                        // After an order, back must not return to checkout: the stack becomes just the confirmation.
-                        ModelHost(model: composer.makeCheckoutModel(onPlaced: { order in path = [.confirmation(order.id)] })) {
-                            CheckoutView(model: $0)
-                        }
-                    case .confirmation(let id):
-                        OrderConfirmationView(orderID: id, continueShopping: {
-                            path = []
-                            continueShopping()
-                        })
-                    }
-                }
         }
     }
 }
@@ -120,6 +127,44 @@ private struct OrderConfirmationView: View {
                 .accessibilityIdentifier("order.continueShopping")
         }
         .navigationBarBackButtonHidden()
+    }
+}
+
+private struct SignInView: View {
+    let signIn: () -> Void
+
+    var body: some View {
+        VStack(spacing: 24) {
+            Spacer()
+            Image(systemName: "basket.fill").font(.system(size: 64)).foregroundStyle(.tint)
+            Text("Fresh groceries, delivered.", bundle: .module).font(.title2.bold()).multilineTextAlignment(.center)
+            Spacer()
+            Button(action: signIn) {
+                Text("Sign in as demo customer", bundle: .module).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .accessibilityIdentifier("signIn.demo")
+        }
+        .padding()
+    }
+}
+
+private struct AccountView: View {
+    let name: String
+    let signOut: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Text("Signed in as \(name)", bundle: .module)
+                Button(String(localized: "Sign out", bundle: .module), role: .destructive, action: signOut)
+                    .accessibilityIdentifier("account.signOut")
+            }
+            .navigationTitle(Text("Account", bundle: .module))
+            .toolbar { Button(String(localized: "Done", bundle: .module)) { dismiss() } }
+        }
     }
 }
 
