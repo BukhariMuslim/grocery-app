@@ -1,6 +1,7 @@
 import Foundation
 import Synchronization
 import CoreModels
+import Checkout
 import HTTP
 
 /// An in-process grocery API. It answers the same endpoints as the real server from fixture data, keeps stock,
@@ -153,28 +154,32 @@ public final class FakeGroceryServer: HTTPClient, @unchecked Sendable {
         }
     }
 
-    /// Express is €9.99; standard is the slot's fee, free over €50. The app shows the same rule from `Checkout`.
+    /// The server prices delivery with the app's own `Checkout` rules, so the two can't disagree.
+    /// An unknown or missing option (older apps don't send one) is standard.
     private static func deliveryFeeMinor(_ delivery: String?, _ itemsTotalMinor: Int, _ slotFeeMinor: Int) -> Int {
-        if delivery == "express" { return 999 }
-        return itemsTotalMinor > 5000 ? 0 : slotFeeMinor
+        let option: any DeliveryOption = delivery == ExpressDelivery().id ? ExpressDelivery() : StandardDelivery()
+        return option.fee(for: Money(minorUnits: itemsTotalMinor, currency: .eur),
+                          slotFee: Money(minorUnits: slotFeeMinor, currency: .eur)).minorUnits
     }
 
     /// The server's own checks, so a stale or modified app can't book a closed slot or claim a discount.
-    /// The app applies the same rules (`DeliverySlotPolicy`, `DiscountPolicy`) before it sends the order.
+    /// They run the same `DeliverySlotPolicy` and `DiscountPolicy` the app applies before it sends the order.
     private func isBookable(_ slotID: String) -> Bool {
-        guard let slot = deliverySlots().first(where: { $0.id == slotID }), slot.available, slot.start > now() else { return false }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Europe/Amsterdam")!
-        return !calendar.isDate(slot.start, inSameDayAs: now()) || calendar.component(.hour, from: now()) < 14
+        guard let slot = deliverySlots().first(where: { $0.id == slotID }) else { return false }
+        let domain = DeliverySlot(id: DeliverySlotID(rawValue: slot.id), start: slot.start, end: slot.end,
+                                  fee: Money(minorUnits: slot.feeMinor, currency: Currency(code: slot.currency)),
+                                  isAvailable: slot.available)
+        return DeliverySlotPolicy(now: now, calendar: DeliverySlotPolicy.storeCalendar()).isBookable(domain)
     }
 
-    private static let discountCodes = ["WELCOME10": (percent: 10, minimumSpendMinor: 2000)]
+    private static let discountCodes = ["WELCOME10": DiscountCode.percent(10, expires: .distantFuture, minimumSpend: Money(20))]
 
-    /// The discount in cents, rounded like `Money`; nil when the code can't be used on these items.
-    private static func discountMinor(_ code: String, itemsTotalMinor: Int) -> Int? {
-        guard let rule = discountCodes[code.uppercased()], itemsTotalMinor >= rule.minimumSpendMinor else { return nil }
+    /// The discount in cents; nil when the code is unknown or `DiscountPolicy` refuses it for these items.
+    private func discountMinor(_ code: String, itemsTotalMinor: Int) -> Int? {
+        guard let discount = Self.discountCodes[code.uppercased()] else { return nil }
         let items = Money(minorUnits: itemsTotalMinor, currency: .eur)
-        return Money(amount: items.amount * Decimal(rule.percent) / 100, currency: .eur).minorUnits
+        guard let discounted = try? DiscountPolicy(now: now).apply(discount, to: items) else { return nil }
+        return (items - discounted).minorUnits
     }
 
     private func placeOrder(_ request: URLRequest) -> (Data, HTTPURLResponse) {
@@ -195,7 +200,7 @@ public final class FakeGroceryServer: HTTPClient, @unchecked Sendable {
             let itemsTotalMinor = order.lines.reduce(0) { $0 + (state.products[$1.productID]?.priceMinor ?? 0) * $1.quantity }
             var discount = 0
             if let code = order.discountCode {
-                guard let minor = Self.discountMinor(code, itemsTotalMinor: itemsTotalMinor) else {
+                guard let minor = self.discountMinor(code, itemsTotalMinor: itemsTotalMinor) else {
                     return .failure(.rejected("discount_rejected"))
                 }
                 discount = minor

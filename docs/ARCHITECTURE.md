@@ -64,7 +64,7 @@ flowchart TD
     SearchFeature & ProductDetailFeature & CartFeature & CheckoutFeature & OrderHistoryFeature --> CoreModels
 
     GroceryAPI --> Checkout & HTTP & CoreModels
-    FakeGroceryAPI --> HTTP & CoreModels
+    FakeGroceryAPI --> Checkout & HTTP & CoreModels
     Storage --> CoreModels
 
     Checkout --> CoreModels
@@ -77,6 +77,7 @@ Things to notice:
 - `GroceryAPI` imports `Checkout` only because `RemoteOrderSubmitter` conforms to `OrderSubmitting` and throws
   `CheckoutError`. The networking layer knows about a checkout rule module.
 - `FakeGroceryAPI` does not import `GroceryAPI`: it speaks the same JSON through its own copy of the wire types.
+  It does import `Checkout`, so the fake server prices and checks orders with the same rules as the app.
 
 ## 2. Domain models (`CoreModels`)
 
@@ -1034,11 +1035,11 @@ should. They make good exercises.
    A `PlaceOrderRequest` value (cart, slot, delivery, discount code, payment) would keep both signatures stable.
    [Ordering.swift](../Sources/Checkout/Ordering.swift), [CheckoutModels.swift](../Sources/CheckoutFeature/CheckoutModels.swift).
 
-2. **The checkout rules exist twice.** `FakeGroceryServer` re-implements the delivery fee (`deliveryFeeMinor`), the
-   same-day cut-off (`isBookable`, hour 14) and the discount (`discountCodes`, `discountMinor`) in minor units, because
-   `FakeGroceryAPI` doesn't depend on `Checkout`. A comment says they agree; nothing checks it. Either let the fake
-   import `Checkout` and call `StandardDelivery`, `DeliverySlotPolicy` and `DiscountPolicy`, or add one contract test
-   that runs the same cases through both. [FakeGroceryServer.swift](../Sources/FakeGroceryAPI/FakeGroceryServer.swift),
+2. **Done: the checkout rules existed twice.** `FakeGroceryServer` used to re-implement the delivery fee, the
+   same-day cut-off and the discount in minor units, because `FakeGroceryAPI` didn't depend on `Checkout`; only the
+   contract tests kept the copies in step. It now imports `Checkout` and calls `StandardDelivery`/`ExpressDelivery`,
+   `DeliverySlotPolicy` and `DiscountPolicy`, so a rule change lands in one place. The contract tests still check
+   the server and the app agree. [FakeGroceryServer.swift](../Sources/FakeGroceryAPI/FakeGroceryServer.swift),
    [Checkout/](../Sources/Checkout).
 
 3. **Discount codes live in three places.** `WELCOME10` is a literal in `AppComposer.makeCheckoutModel()`, again in
