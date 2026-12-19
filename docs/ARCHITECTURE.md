@@ -1,0 +1,1094 @@
+# Architecture
+
+Diagrams of how GroceryKit fits together, drawn from the code under `Sources/`. Use them as a map: read a
+diagram, then open the file it points at. The last section lists what the diagrams show could be better.
+
+What the app does is in [SPECS.md](SPECS.md); which course builds which part is in [COURSE-MAP.md](COURSE-MAP.md).
+
+Notation in the class diagrams:
+
+| Arrow | Meaning |
+|-------|---------|
+| `A ..\|> P` (dotted, hollow head) | `A` conforms to protocol `P` |
+| `A *-- B` (filled diamond) | `A` creates and owns `B` |
+| `A o-- B` (hollow diamond) | `A` holds `B`, which was passed in |
+| `A --> B` | `A` uses or returns `B` |
+
+Members shown are the ones that matter for the design, not every property. Mermaid reads any member with brackets
+as a method, so a stored closure is written `closure of Order -> Void` instead of `(Order) -> Void`.
+
+## 1. Modules
+
+The SwiftPM targets in [`Package.swift`](../Package.swift) and the app target. An arrow points at a dependency.
+`CoreModels` depends on nothing; `AppComposition` is the only module that knows every other one.
+
+```mermaid
+flowchart TD
+    App["GroceryApp (app target, @main)"] --> AppComposition
+
+    subgraph Composition
+        AppComposition
+        Decorators
+    end
+    subgraph Features
+        SearchFeature
+        ProductDetailFeature
+        CartFeature
+        CheckoutFeature
+        OrderHistoryFeature
+        DesignSystem
+    end
+    subgraph Infrastructure
+        GroceryAPI
+        FakeGroceryAPI["FakeGroceryAPI (Debug only)"]
+        HTTP
+        Storage
+    end
+    subgraph Domain
+        Checkout
+        CoreModels
+    end
+
+    AppComposition --> Decorators & GroceryAPI & FakeGroceryAPI & Storage & HTTP
+    AppComposition --> SearchFeature & ProductDetailFeature & CartFeature & CheckoutFeature & OrderHistoryFeature
+    AppComposition --> DesignSystem & Checkout & CoreModels
+
+    Decorators --> Checkout & CoreModels
+
+    SearchFeature --> DesignSystem
+    ProductDetailFeature --> DesignSystem
+    CartFeature --> DesignSystem
+    CheckoutFeature --> DesignSystem & Checkout
+    OrderHistoryFeature --> DesignSystem & Checkout
+    DesignSystem --> CoreModels
+    SearchFeature & ProductDetailFeature & CartFeature & CheckoutFeature & OrderHistoryFeature --> CoreModels
+
+    GroceryAPI --> Checkout & HTTP & CoreModels
+    FakeGroceryAPI --> HTTP & CoreModels
+    Storage --> CoreModels
+
+    Checkout --> CoreModels
+```
+
+Things to notice:
+
+- Features never import `GroceryAPI`, `HTTP` or `Storage`. They see only protocols from `CoreModels` and `Checkout`,
+  so a feature can be tested with a fake in a few lines.
+- `GroceryAPI` imports `Checkout` only because `RemoteOrderSubmitter` conforms to `OrderSubmitting` and throws
+  `CheckoutError`. The networking layer knows about a checkout rule module.
+- `FakeGroceryAPI` does not import `GroceryAPI`: it speaks the same JSON through its own copy of the wire types.
+
+## 2. Domain models (`CoreModels`)
+
+Value types with no dependencies. `Money` keeps amounts as `Decimal` rounded to cents; identifiers are wrapper
+types so a `ProductID` can't be passed where an `OrderID` is expected.
+
+```mermaid
+classDiagram
+    class Money {
+        <<struct>>
+        +amount: Decimal
+        +currency: Currency
+        +minorUnits: Int
+        +zero$ Money
+        +init(minorUnits: Int, currency: Currency)
+        +formatted(locale: Locale) String
+        +plus(Money, Money)$ Money
+        +minus(Money, Money)$ Money
+        +times(Money, Int)$ Money
+    }
+    class Currency {
+        <<struct>>
+        +code: String
+        +eur$ Currency
+        +gbp$ Currency
+    }
+    class Product {
+        <<struct>>
+        +id: ProductID
+        +name: String
+        +price: Money
+        +wasPrice: Money?
+        +stock: Int
+        +imageURL: URL?
+        +isInStock: Bool
+    }
+    class Cart {
+        <<struct>>
+        +maxQuantityPerProduct$ Int = 20
+        +lines: [CartLine]
+        +updatedAt: Date
+        +itemCount: Int
+        +total: Money
+        +add(Product, quantity: Int) throws CartError
+        +setQuantity(Int, of: ProductID) throws CartError
+        +remove(ProductID)
+        +removeAll()
+    }
+    class CartLine {
+        <<struct>>
+        +productID: ProductID
+        +name: String
+        +unitPrice: Money
+        +quantity: Int
+        +subtotal: Money
+    }
+    class Order {
+        <<struct>>
+        +id: OrderID
+        +placedAt: Date
+        +lines: [CartLine]
+        +deliveryFee: Money
+        +discount: Money
+        +status: OrderStatus
+        +slotID: DeliverySlotID?
+        +itemsTotal: Money
+        +total: Money
+    }
+    class OrderSummary {
+        <<struct>>
+        +id: OrderID
+        +placedAt: Date
+        +total: Money
+        +itemCount: Int
+        +status: OrderStatus
+        +init(Order)
+    }
+    class OrderStatus {
+        <<enum>>
+        placed
+        picking
+        outForDelivery
+        delivered
+        cancelled
+        unknown(String)
+    }
+    class DeliverySlot {
+        <<struct>>
+        +id: DeliverySlotID
+        +start: Date
+        +end: Date
+        +fee: Money
+        +isAvailable: Bool
+    }
+    class DeliveryStatus {
+        <<enum>>
+        picking
+        outForDelivery(eta: Date?)
+        delivered
+        unknown
+    }
+    class SearchPage {
+        <<struct>>
+        +products: [Product]
+        +nextCursor: String?
+    }
+    class OrderPage {
+        <<struct>>
+        +orders: [Order]
+        +nextCursor: String?
+    }
+    class LoadError {
+        <<enum>>
+        offline
+        timedOut
+        notFound
+        serverUnavailable
+        invalidData
+        unexpectedStatus(Int)
+        cancelled
+        +init(Error)
+        +init(status: Int)
+    }
+    class ProductID {
+        <<struct>>
+        +rawValue: String
+    }
+    class OrderID {
+        <<struct>>
+        +rawValue: String
+    }
+    class DeliverySlotID {
+        <<struct>>
+        +rawValue: String
+    }
+    class CustomerID {
+        <<struct>>
+        +rawValue: String
+    }
+
+    Money *-- Currency
+    Product *-- Money : price, wasPrice
+    Product --> ProductID
+    Cart *-- "0..*" CartLine
+    CartLine *-- Money
+    CartLine --> ProductID
+    Order *-- "1..*" CartLine
+    Order *-- OrderStatus
+    Order --> OrderID
+    Order --> DeliverySlotID
+    OrderSummary ..> Order : made from
+    OrderSummary *-- OrderStatus
+    DeliverySlot --> DeliverySlotID
+    DeliverySlot *-- Money : fee
+    SearchPage *-- "0..*" Product
+    OrderPage *-- "0..*" Order
+```
+
+`Money`'s `+`, `-`, `*` and `<` operators are drawn as `plus`, `minus` and `times`.
+Files: [`Money.swift`](../Sources/CoreModels/Money.swift), [`Cart.swift`](../Sources/CoreModels/Cart.swift),
+[`Order.swift`](../Sources/CoreModels/Order.swift), [`Product.swift`](../Sources/CoreModels/Product.swift),
+[`DeliverySlot.swift`](../Sources/CoreModels/DeliverySlot.swift), [`Identifiers.swift`](../Sources/CoreModels/Identifiers.swift),
+[`Catalogue.swift`](../Sources/CoreModels/Catalogue.swift), [`LoadError.swift`](../Sources/CoreModels/LoadError.swift),
+[`Composition.swift`](../Sources/CoreModels/Composition.swift).
+
+## 3. Ports (`CoreModels`)
+
+The protocols features depend on. Each is one or two methods; the adapters in sections 5 and 6 implement them.
+
+```mermaid
+classDiagram
+    class ProductLoader {
+        <<protocol>>
+        +load(ProductID) async throws LoadError Product
+    }
+    class ProductSearch {
+        <<protocol>>
+        +search(String, cursor: String?) async throws LoadError SearchPage
+    }
+    class DeliverySlotLoading {
+        <<protocol>>
+        +slots(for postcode: String) async throws LoadError [DeliverySlot]
+    }
+    class OrderHistoryLoading {
+        <<protocol>>
+        +orders(cursor: String?) async throws LoadError OrderPage
+    }
+    class RecommendationLoading {
+        <<protocol>>
+        +recommendations(for: Cart) async throws [Product]
+    }
+    class DeliveryTracking {
+        <<protocol>>
+        +status(of: OrderID) async throws DeliveryStatus
+        +updates(for: OrderID, every: Duration) AsyncStream
+    }
+    class CartAdding {
+        <<protocol>>
+        +add(Product, quantity: Int) async throws
+    }
+    class ImageLoading {
+        <<protocol>>
+        +thumbnail(for: URL, maxPixelSize: Int) async throws Data
+    }
+    class ProductCache {
+        <<protocol>>
+        +save(Product) async throws
+        +product(ProductID) async throws Product?
+    }
+    class CartStore {
+        <<protocol>>
+        +load() async throws Cart?
+        +save(Cart) async throws
+        +delete() async throws
+    }
+    class OrderStore {
+        <<protocol>>
+        +recentOrders(limit: Int) async throws [OrderSummary]
+        +save([OrderSummary]) async throws
+    }
+    class CatalogueStore {
+        <<protocol>>
+        +load() async throws CachedCatalogue?
+        +save(CachedCatalogue) async throws
+    }
+    class NoRecommendations {
+        <<struct>>
+    }
+    class InMemoryCartStore {
+        <<actor>>
+    }
+    NoRecommendations ..|> RecommendationLoading
+    InMemoryCartStore ..|> CartStore
+```
+
+`updates(for:every:)` is a protocol extension: every `DeliveryTracking` gets polling as an `AsyncStream<DeliveryStatus>`.
+
+## 4. Checkout rules (`Checkout`)
+
+The business rules for placing an order. Each rule is a small `Sendable` value with its clock injected, so tests
+pin the time. `PlaceOrderUseCase` checks what it can locally, then hands the order to an `OrderSubmitting`.
+
+```mermaid
+classDiagram
+    class DeliveryOption {
+        <<protocol>>
+        +id: String
+        +name: String
+        +showsBadge: Bool
+        +fee(for itemsTotal: Money, slotFee: Money) Money
+    }
+    class StandardDelivery {
+        <<struct>>
+        +id = "standard"
+        +fee() free over 50, else slot fee
+    }
+    class ExpressDelivery {
+        <<struct>>
+        +id = "express"
+        +fee() always 9.99
+    }
+    class DeliverySlotPolicy {
+        <<struct>>
+        +sameDayCutoffHour$ Int = 14
+        -now: closure -> Date
+        -calendar: Calendar
+        +canBookSameDay() Bool
+        +isBookable(DeliverySlot) Bool
+        +storeCalendar(timeZone)$ Calendar
+    }
+    class DiscountPolicy {
+        <<struct>>
+        -now: closure -> Date
+        +apply(DiscountCode, to: Money) throws DiscountError Money
+    }
+    class DiscountCode {
+        <<enum>>
+        percent(Int, expires: Date, minimumSpend: Money)
+    }
+    class DiscountError {
+        <<enum>>
+        expired
+        belowMinimumSpend(Money)
+    }
+    class PlaceOrderUseCase {
+        <<struct>>
+        -orders: OrderSubmitting
+        -analytics: AnalyticsTracking
+        +execute(Cart, slot: DeliverySlotID?, delivery: any DeliveryOption, discountCode: String?) async throws Order
+    }
+    class OrderSubmitting {
+        <<protocol>>
+        +submit(Cart, slot: DeliverySlotID, delivery: any DeliveryOption, discountCode: String?) async throws Order
+    }
+    class AnalyticsTracking {
+        <<protocol>>
+        +track(String)
+    }
+    class NoAnalytics {
+        <<struct>>
+    }
+    class CheckoutError {
+        <<enum>>
+        emptyCart
+        noDeliverySlot
+        outOfStock([ProductID])
+        slotUnavailable
+        discountRejected
+    }
+    class ReorderService {
+        <<struct>>
+        -catalogue: CatalogueQuerying
+        +reorder(PastOrder, into: Cart) async throws ReorderResult
+    }
+    class CatalogueQuerying {
+        <<protocol>>
+        +availability(of: [ProductID]) async throws stock and price by ProductID
+    }
+    class PastOrder {
+        <<struct>>
+        +id: OrderID
+        +placedAt: Date
+        +lines: [PastOrderLine]
+    }
+    class PastOrderLine {
+        <<struct>>
+        +productID: ProductID
+        +name: String
+        +quantity: Int
+    }
+    class ReorderResult {
+        <<struct>>
+        +cart: Cart
+        +skipped: [String]
+        +reduced: [String]
+    }
+    class PaymentAuthorizer {
+        <<protocol>>
+        +authorize(Money, for: OrderID) async throws PaymentError AuthorizationID
+    }
+    class PaymentMethod {
+        <<protocol>>
+        +displayName: String
+        +charge(Money) async throws
+    }
+    class RefundablePaymentMethod {
+        <<protocol>>
+        +refund(Money) async throws
+    }
+
+    StandardDelivery ..|> DeliveryOption
+    ExpressDelivery ..|> DeliveryOption
+    DiscountPolicy --> DiscountCode
+    DiscountPolicy --> DiscountError
+    PlaceOrderUseCase o-- OrderSubmitting
+    PlaceOrderUseCase o-- AnalyticsTracking
+    PlaceOrderUseCase --> CheckoutError
+    PlaceOrderUseCase --> DeliveryOption
+    NoAnalytics ..|> AnalyticsTracking
+    ReorderService o-- CatalogueQuerying
+    ReorderService --> PastOrder
+    ReorderService --> ReorderResult
+    PastOrder *-- "1..*" PastOrderLine
+    RefundablePaymentMethod --|> PaymentMethod
+```
+
+Files: [`DeliveryOption.swift`](../Sources/Checkout/DeliveryOption.swift), [`DeliverySlotPolicy.swift`](../Sources/Checkout/DeliverySlotPolicy.swift),
+[`DiscountPolicy.swift`](../Sources/Checkout/DiscountPolicy.swift), [`Ordering.swift`](../Sources/Checkout/Ordering.swift),
+[`Reorder.swift`](../Sources/Checkout/Reorder.swift), [`Payment.swift`](../Sources/Checkout/Payment.swift).
+
+### Checkout screen models (`CheckoutFeature`)
+
+How the checkout screen uses those rules. `CheckoutSession` is the shared state for one checkout; the three
+picker models write to it and `CheckoutModel` reads it to price and place the order.
+
+```mermaid
+classDiagram
+    class CheckoutModel {
+        <<MainActor Observable>>
+        +slot: SlotPickerModel
+        +payment: PaymentPickerModel
+        +promo: PromoCodeModel
+        +isPlacingOrder: Bool
+        +errorMessage: String?
+        -session: CheckoutSession
+        -placeOrder: PlaceOrderUseCase
+        -policy: DiscountPolicy
+        -cart: closure -> Cart
+        -onPlaced: closure of Order async -> Void
+        +canPlaceOrder: Bool
+        +totalText: String
+        +placeOrderTapped() async
+    }
+    class CheckoutSession {
+        <<MainActor Observable>>
+        +slot: DeliverySlot?
+        +delivery: any DeliveryOption
+        +paymentMethod: PaymentChoice?
+        +discountCode: DiscountCode?
+        +promoCode: String?
+    }
+    class SlotPickerModel {
+        <<MainActor Observable>>
+        +deliveryOptions: [any DeliveryOption]
+        +days: [(day, slots)]
+        -loader: DeliverySlotLoading
+        -policy: DeliverySlotPolicy
+        -itemsTotal: closure -> Money
+        -postcode: String
+        +onAppear() async
+        +select(DeliverySlot)
+        +select(any DeliveryOption)
+        +feeText(DeliverySlot) String
+    }
+    class PaymentPickerModel {
+        <<MainActor Observable>>
+        +selected: PaymentChoice?
+        +select(PaymentChoice)
+    }
+    class PromoCodeModel {
+        <<MainActor Observable>>
+        +code: String
+        +message: String?
+        -policy: DiscountPolicy
+        -codes: [String: DiscountCode]
+        -itemsTotal: closure -> Money
+        +apply()
+    }
+    class PaymentChoice {
+        <<enum>>
+        payOnDelivery
+        giftCard
+    }
+
+    CheckoutModel o-- SlotPickerModel
+    CheckoutModel o-- PaymentPickerModel
+    CheckoutModel o-- PromoCodeModel
+    CheckoutModel o-- CheckoutSession
+    CheckoutModel o-- PlaceOrderUseCase
+    CheckoutModel o-- DiscountPolicy
+    SlotPickerModel o-- CheckoutSession
+    PaymentPickerModel o-- CheckoutSession
+    PromoCodeModel o-- CheckoutSession
+    SlotPickerModel o-- DeliverySlotLoading
+    SlotPickerModel o-- DeliverySlotPolicy
+    PromoCodeModel o-- DiscountPolicy
+    CheckoutSession --> DeliveryOption
+    CheckoutSession --> PaymentChoice
+    CheckoutSession --> DiscountCode
+
+    class PlaceOrderUseCase {
+        <<struct>>
+    }
+    class DiscountPolicy {
+        <<struct>>
+    }
+    class DeliverySlotPolicy {
+        <<struct>>
+    }
+    class DeliverySlotLoading {
+        <<protocol>>
+    }
+    class DeliveryOption {
+        <<protocol>>
+    }
+    class DiscountCode {
+        <<enum>>
+    }
+```
+
+File: [`CheckoutModels.swift`](../Sources/CheckoutFeature/CheckoutModels.swift).
+
+## 5. Networking (`HTTP`, `GroceryAPI`, `FakeGroceryAPI`)
+
+One port, `HTTPClient`, with a real adapter, two decorators and an in-process fake server. Every `Remote…` type in
+`GroceryAPI` adapts it to one of the domain ports from section 3.
+
+```mermaid
+classDiagram
+    class HTTPClient {
+        <<protocol>>
+        +data(for: URLRequest) async throws (Data, HTTPURLResponse)
+    }
+    class URLSessionHTTPClient {
+        <<final class>>
+        -session: URLSession
+        +apiConfiguration(cache)$ URLSessionConfiguration
+    }
+    class AuthenticatedHTTPClient {
+        <<final class, decorator>>
+        -decoratee: HTTPClient
+        -tokenProvider: closure async throws -> String
+    }
+    class RetryingHTTPClient {
+        <<final class, decorator>>
+        -decoratee: HTTPClient
+        -maxAttempts: Int
+        -sleep: closure of Duration async throws -> Void
+        -isSafeToRetry(URLRequest) Bool
+    }
+    class FakeGroceryServer {
+        <<final class, Debug>>
+        +baseURL$ URL
+        +scenario: Scenario
+        +requests: [URLRequest]
+        -state: Mutex~State~
+        +setStock(Int, for: ProductID)
+    }
+    class FakeGroceryURLProtocol {
+        <<URLProtocol>>
+    }
+    class LegacyTrackingClient {
+        <<final class, Debug>>
+        +fetchTracking(orderNumber, completion)
+    }
+    class Endpoint {
+        <<struct>>
+        +path: String
+        +method: String
+        +queryItems: [URLQueryItem]
+        +body: Data?
+        +headers: [String: String]
+        +request(baseURL: URL) URLRequest
+    }
+    class GroceryEndpoints {
+        <<enum, namespace>>
+        +search(String, cursor)$ Endpoint
+        +product(ProductID)$ Endpoint
+        +availability([ProductID])$ Endpoint
+        +deliverySlots(postcode)$ Endpoint
+        +placeOrder(Data, idempotencyKey)$ Endpoint
+        +recommendations(for)$ Endpoint
+        +orders(cursor)$ Endpoint
+    }
+    class GroceryAPIClient {
+        <<struct, internal>>
+        +client: HTTPClient
+        +baseURL: URL
+        +send(Endpoint) async throws LoadError (Data, HTTPURLResponse)
+    }
+
+    URLSessionHTTPClient ..|> HTTPClient
+    AuthenticatedHTTPClient ..|> HTTPClient
+    RetryingHTTPClient ..|> HTTPClient
+    FakeGroceryServer ..|> HTTPClient
+    AuthenticatedHTTPClient o-- HTTPClient : decoratee
+    RetryingHTTPClient o-- HTTPClient : decoratee
+    FakeGroceryURLProtocol --> FakeGroceryServer
+    LegacyTrackingClient o-- FakeGroceryServer
+    GroceryAPIClient o-- HTTPClient
+    GroceryAPIClient --> Endpoint
+    GroceryEndpoints --> Endpoint
+```
+
+The adapters. Each `Remote…` class owns a `GroceryAPIClient`, builds an `Endpoint` from `GroceryEndpoints`, and maps
+the response DTO to a domain type.
+
+```mermaid
+classDiagram
+    class GroceryAPIClient {
+        <<struct, internal>>
+    }
+    class RemoteProductLoader
+    class RemoteProductSearch
+    class RemoteDeliverySlotLoader
+    class RemoteOrderHistory
+    class RemoteRecommendations
+    class RemoteCatalogueQuery
+    class RemoteOrderSubmitter {
+        -makeIdempotencyKey: closure -> String
+        +submit(Cart, slot, delivery, discountCode) async throws Order
+    }
+    class ProductLoader {
+        <<protocol>>
+    }
+    class ProductSearch {
+        <<protocol>>
+    }
+    class DeliverySlotLoading {
+        <<protocol>>
+    }
+    class OrderHistoryLoading {
+        <<protocol>>
+    }
+    class RecommendationLoading {
+        <<protocol>>
+    }
+    class CatalogueQuerying {
+        <<protocol, Checkout>>
+    }
+    class OrderSubmitting {
+        <<protocol, Checkout>>
+    }
+    class LegacyDeliveryTrackingAdapter {
+        <<struct, AppComposition, Debug>>
+        +client: LegacyTrackingClient
+        +status(of: OrderID) async throws DeliveryStatus
+    }
+    class DeliveryTracking {
+        <<protocol>>
+    }
+
+    RemoteProductLoader ..|> ProductLoader
+    RemoteProductSearch ..|> ProductSearch
+    RemoteDeliverySlotLoader ..|> DeliverySlotLoading
+    RemoteOrderHistory ..|> OrderHistoryLoading
+    RemoteRecommendations ..|> RecommendationLoading
+    RemoteCatalogueQuery ..|> CatalogueQuerying
+    RemoteOrderSubmitter ..|> OrderSubmitting
+    LegacyDeliveryTrackingAdapter ..|> DeliveryTracking
+
+    RemoteProductLoader *-- GroceryAPIClient
+    RemoteProductSearch *-- GroceryAPIClient
+    RemoteDeliverySlotLoader *-- GroceryAPIClient
+    RemoteOrderHistory *-- GroceryAPIClient
+    RemoteRecommendations *-- GroceryAPIClient
+    RemoteCatalogueQuery *-- GroceryAPIClient
+    RemoteOrderSubmitter *-- GroceryAPIClient
+```
+
+Files: [`HTTPClient.swift`](../Sources/HTTP/HTTPClient.swift), [`Decorators.swift`](../Sources/HTTP/Decorators.swift),
+[`Endpoint.swift`](../Sources/HTTP/Endpoint.swift), [`RemoteLoaders.swift`](../Sources/GroceryAPI/RemoteLoaders.swift),
+[`GroceryEndpoints.swift`](../Sources/GroceryAPI/GroceryEndpoints.swift), [`FakeGroceryServer.swift`](../Sources/FakeGroceryAPI/FakeGroceryServer.swift),
+[`LegacyDeliveryTrackingAdapter.swift`](../Sources/AppComposition/LegacyDeliveryTrackingAdapter.swift).
+
+## 6. Storage and decorators (`Storage`, `Decorators`)
+
+Storage adapters for the ports in section 3, and the decorators that wrap a `ProductLoader` or `ProductSearch`
+without the feature knowing.
+
+```mermaid
+classDiagram
+    class CartStore {
+        <<protocol>>
+    }
+    class OrderStore {
+        <<protocol>>
+    }
+    class CatalogueStore {
+        <<protocol>>
+    }
+    class ProductCache {
+        <<protocol>>
+    }
+    class FileCartStore {
+        <<actor>>
+        -fileURL: URL
+        +load() throws Cart?
+        +save(Cart) throws
+        +delete() throws
+        -migrate(StoredCartV1)$ Cart
+    }
+    class SwiftDataOrderStore {
+        <<actor, ModelActor>>
+        +recentOrders(limit: Int) throws [OrderSummary]
+        +save([OrderSummary]) throws
+        +makeContainer(inMemory: Bool)$ ModelContainer
+    }
+    class FileCatalogueStore {
+        <<actor>>
+        -fileURL: URL
+    }
+    class LocalCatalogueLoader {
+        <<final class>>
+        -store: CatalogueStore
+        -now: closure -> Date
+        +freshCatalogue() async throws [Product]?
+    }
+    class InMemoryProductCache {
+        <<actor>>
+        -products: [ProductID: Product]
+    }
+    class KeychainTokenStore {
+        <<struct>>
+        +service: String
+        +save(String, account: String) throws
+        +token(account: String) throws String?
+        +delete(account: String)
+    }
+    class Preferences {
+        <<struct>>
+        +hasSeenOnboarding: Bool
+        +prefersSubstitutions: Bool
+        +deliveryPostcode: String?
+    }
+
+    FileCartStore ..|> CartStore
+    SwiftDataOrderStore ..|> OrderStore
+    FileCatalogueStore ..|> CatalogueStore
+    InMemoryProductCache ..|> ProductCache
+    LocalCatalogueLoader o-- CatalogueStore
+```
+
+```mermaid
+classDiagram
+    class ProductLoader {
+        <<protocol>>
+        +load(ProductID) async throws LoadError Product
+    }
+    class ProductSearch {
+        <<protocol>>
+    }
+    class ProductCache {
+        <<protocol>>
+    }
+    class AnalyticsTracking {
+        <<protocol, Checkout>>
+    }
+    class CachingProductLoader {
+        -decoratee: ProductLoader
+        -cache: ProductCache
+    }
+    class LocalProductLoader {
+        -cache: ProductCache
+    }
+    class FallbackProductLoader {
+        -primary: ProductLoader
+        -fallback: ProductLoader
+    }
+    class LoggingProductLoader {
+        -decoratee: ProductLoader
+        -logger: Logger
+    }
+    class TrackedProductSearch {
+        -decoratee: ProductSearch
+        -analytics: AnalyticsTracking
+    }
+    class LoggerAnalytics {
+        <<struct>>
+    }
+
+    CachingProductLoader ..|> ProductLoader
+    LocalProductLoader ..|> ProductLoader
+    FallbackProductLoader ..|> ProductLoader
+    LoggingProductLoader ..|> ProductLoader
+    TrackedProductSearch ..|> ProductSearch
+    LoggerAnalytics ..|> AnalyticsTracking
+
+    CachingProductLoader o-- ProductLoader : decoratee
+    CachingProductLoader o-- ProductCache
+    LocalProductLoader o-- ProductCache
+    FallbackProductLoader o-- ProductLoader : primary, fallback
+    LoggingProductLoader o-- ProductLoader : decoratee
+    TrackedProductSearch o-- ProductSearch : decoratee
+    TrackedProductSearch o-- AnalyticsTracking
+```
+
+How `AppComposer.makeProductLoader()` stacks them (the logging layer only in Debug):
+
+```mermaid
+flowchart LR
+    Model[ProductDetailModel] --> Logging[LoggingProductLoader]
+    Logging --> Fallback[FallbackProductLoader]
+    Fallback -- primary --> Caching[CachingProductLoader]
+    Caching --> Remote[RemoteProductLoader]
+    Caching -- saves to --> Cache[(InMemoryProductCache)]
+    Fallback -- fallback --> Local[LocalProductLoader]
+    Local -- reads --> Cache
+```
+
+Files: [`FileCartStore.swift`](../Sources/Storage/FileCartStore.swift), [`SwiftDataOrderStore.swift`](../Sources/Storage/SwiftDataOrderStore.swift),
+[`CatalogueCache.swift`](../Sources/Storage/CatalogueCache.swift), [`Preferences.swift`](../Sources/Storage/Preferences.swift),
+[`ProductLoaderDecorators.swift`](../Sources/Decorators/ProductLoaderDecorators.swift), [`SearchDecorators.swift`](../Sources/Decorators/SearchDecorators.swift).
+
+## 7. Composition root (`AppComposition`)
+
+`AppComposer` is created once by the app's `@main` and builds everything. While someone is signed in it holds a
+`UserScope`, which owns what belongs to that user: their cart and an HTTP client that sends their token. Feature
+models are made on demand by `make…Model()` and are not kept by the composer.
+
+```mermaid
+classDiagram
+    class AppComposer {
+        <<MainActor Observable>>
+        +baseURL: URL
+        +httpClient: HTTPClient
+        +imageLoader: ImageLoading
+        +router: Router
+        +userScope: UserScope?
+        -productCache: InMemoryProductCache
+        -analytics: AnalyticsTracking
+        -tracking: DeliveryTracking?
+        -flags: FeatureFlags
+        -tokenStore: KeychainTokenStore?
+        -makeCartStore: closure of CustomerID -> CartStore
+        -makeOrderStore: closure of CustomerID -> OrderStore?
+        +live(arguments, locale)$ AppComposer
+        +signIn(User)
+        +signOut()
+        +restoreSession()
+        +makeProductLoader() ProductLoader
+        +makeSearchModel() SearchModel
+        +makeProductDetailModel(id) ProductDetailModel?
+        +makeCheckoutModel() CheckoutModel?
+        +makeOrderHistoryModel() OrderHistoryModel?
+        +makeDeliveryTrackerModel() DeliveryTrackerModel?
+        +makeDeliveryUpdatesModel() DeliveryUpdatesModel
+    }
+    class UserScope {
+        <<MainActor>>
+        +user: User
+        +cart: CartModel
+        +orderStore: OrderStore?
+        +authenticatedClient: HTTPClient
+    }
+    class User {
+        <<struct>>
+        +id: CustomerID
+        +name: String
+        +token: String
+        +demo$ User
+    }
+    class Router {
+        <<MainActor Observable>>
+        +tab: Tab
+        +shopPath: [Route]
+        +ordersPath: [Route]
+        +cartPath: [Route]
+        +show(Route)
+        +orderPlaced(OrderID)
+        +open(URL)
+        +reset()
+    }
+    class Route {
+        <<enum>>
+        product(ProductID)
+        cart
+        checkout
+        orderConfirmation(OrderID)
+        orders
+        +init?(url: URL)
+    }
+    class FeatureFlags {
+        <<struct>>
+        +isEnabled(Flag) Bool
+    }
+    class ThumbnailLoader {
+        <<actor, internal>>
+        -client: HTTPClient
+    }
+    class ImageLoading {
+        <<protocol>>
+    }
+
+    AppComposer *-- Router
+    AppComposer *-- "0..1" UserScope
+    AppComposer *-- ThumbnailLoader
+    AppComposer o-- FeatureFlags
+    ThumbnailLoader ..|> ImageLoading
+    UserScope *-- User
+    UserScope *-- CartModel
+    UserScope *-- AuthenticatedHTTPClient
+    Router --> Route
+
+    class CartModel {
+        <<MainActor Observable>>
+    }
+    class AuthenticatedHTTPClient {
+        <<final class>>
+    }
+```
+
+The feature models `AppComposer` makes, and what each one is given. Only ports cross into a feature; the concrete
+adapter is chosen in `AppComposer`.
+
+```mermaid
+classDiagram
+    class AppComposer {
+        <<MainActor Observable>>
+    }
+    class SearchModel {
+        <<MainActor Observable>>
+        -search: ProductSearch
+        -actions: Actions
+        -prefetcher: ThumbnailPrefetcher?
+        +queryChanged(String)
+        +loadNextPage() async
+        +didSelect(ProductID)
+    }
+    class ProductDetailModel {
+        <<MainActor Observable>>
+        +state: State
+        -loader: ProductLoader
+        -cart: CartAdding
+        +onAppear() async
+        +addToCart() async
+    }
+    class CartModel {
+        <<MainActor Observable>>
+        +cart: Cart
+        +recommended: [Product]
+        -store: CartStore
+        -recommendations: RecommendationLoading
+        +add(Product, quantity) async throws
+        +replace(with: Cart) async
+        +clear() async
+    }
+    class CheckoutModel {
+        <<MainActor Observable>>
+    }
+    class OrderHistoryModel {
+        <<MainActor Observable>>
+        +state: LoadState
+        -loader: OrderHistoryLoading
+        -store: OrderStore?
+        -tracking: DeliveryTracking?
+        -reorder: closure of Order async throws -> ReorderResult
+        +load() async
+        +reorderTapped(OrderID) async
+    }
+    class DeliveryTrackerModel {
+        <<MainActor Observable>>
+        -tracking: DeliveryTracking
+        +track(order: OrderID) async
+    }
+    class DeliveryUpdatesModel {
+        <<MainActor Observable>>
+        -permission: NotificationPermission
+        +turnOnTapped() async
+    }
+    class ThumbnailPrefetcher {
+        <<DesignSystem>>
+        -loader: ImageLoading
+    }
+    class CartAdding {
+        <<protocol>>
+    }
+
+    AppComposer ..> SearchModel : makes
+    AppComposer ..> ProductDetailModel : makes
+    AppComposer ..> CheckoutModel : makes
+    AppComposer ..> OrderHistoryModel : makes
+    AppComposer ..> DeliveryTrackerModel : makes
+    AppComposer ..> DeliveryUpdatesModel : makes
+    CartModel ..|> CartAdding
+    ProductDetailModel o-- CartAdding : the user's CartModel
+    SearchModel o-- ThumbnailPrefetcher
+```
+
+`CheckoutModel` and `OrderHistoryModel` are given closures that reach back into the user's `CartModel` and the
+`Router` (`onPlaced`, `reorder`, `cart`, `itemsTotal`), so the features never import each other.
+
+Files: [`AppComposer.swift`](../Sources/AppComposition/AppComposer.swift), [`UserScope.swift`](../Sources/AppComposition/UserScope.swift),
+[`Router.swift`](../Sources/AppComposition/Router.swift), [`Route.swift`](../Sources/AppComposition/Route.swift),
+[`FeatureFlags.swift`](../Sources/AppComposition/FeatureFlags.swift).
+
+## What to improve
+
+Things the diagrams make visible. None is a bug today; each is a place where the next change will cost more than it
+should. They make good exercises.
+
+1. **The order request is a growing parameter list.** `OrderSubmitting.submit(_:slot:delivery:discountCode:)` and
+   `PlaceOrderUseCase.execute(_:slot:delivery:discountCode:)` gained a parameter with every checkout feature, and
+   `CheckoutModel.placeOrderTapped()` copies them one by one out of `CheckoutSession`. Payment is the next one.
+   A `PlaceOrderRequest` value (cart, slot, delivery, discount code, payment) would keep both signatures stable.
+   [Ordering.swift](../Sources/Checkout/Ordering.swift), [CheckoutModels.swift](../Sources/CheckoutFeature/CheckoutModels.swift).
+
+2. **The checkout rules exist twice.** `FakeGroceryServer` re-implements the delivery fee (`deliveryFeeMinor`), the
+   same-day cut-off (`isBookable`, hour 14) and the discount (`discountCodes`, `discountMinor`) in minor units, because
+   `FakeGroceryAPI` doesn't depend on `Checkout`. A comment says they agree; nothing checks it. Either let the fake
+   import `Checkout` and call `StandardDelivery`, `DeliverySlotPolicy` and `DiscountPolicy`, or add one contract test
+   that runs the same cases through both. [FakeGroceryServer.swift](../Sources/FakeGroceryAPI/FakeGroceryServer.swift),
+   [Checkout/](../Sources/Checkout).
+
+3. **Discount codes live in three places.** `WELCOME10` is a literal in `AppComposer.makeCheckoutModel()`, again in
+   `FakeGroceryServer.discountCodes`, and `PromoCodeModel` validates against the composer's dictionary before the
+   server validates it again. The client copy can drift from the server. A `DiscountCode` lookup port (or a
+   validate-code endpoint) would make the server the only source. [AppComposer.swift](../Sources/AppComposition/AppComposer.swift),
+   [CheckoutModels.swift](../Sources/CheckoutFeature/CheckoutModels.swift).
+
+4. **`CheckoutSession` holds the discount twice.** `discountCode: DiscountCode?` (for pricing) and
+   `promoCode: String?` (for the server) must be set and cleared together, and that is done by hand in each branch of
+   `PromoCodeModel.apply()` and in the `discountRejected` branch of `placeOrderTapped()`. One applied-code value holding
+   both would make an out-of-step pair impossible. [CheckoutModels.swift](../Sources/CheckoutFeature/CheckoutModels.swift).
+
+5. **`CheckoutModel` knows too much.** Besides orchestrating, it prices the order itself (`deliveryFee`,
+   `discountText`, `totalText` each re-apply `DiscountPolicy` and `DeliveryOption.fee`) and maps every
+   `CheckoutError` to copy. The client-side total is a pure function of cart, slot, delivery and code: a
+   `CheckoutPricing` value in `Checkout` would be testable without a view model and reusable by the fake server
+   (see 2). [CheckoutModels.swift](../Sources/CheckoutFeature/CheckoutModels.swift).
+
+6. **`AppComposer` knows too much.** It has fifteen stored properties, an eleven-argument `init`, seven factories, session
+   restore and sign-in, and builds checkout's business data (the discount table, the hard-coded postcode `"1011 AB"`).
+   Moving the per-user factories (`makeCheckoutModel`, `makeOrderHistoryModel`) onto `UserScope` would remove the
+   `guard let scope = userScope` at the top of each, and the postcode should come from `Preferences.deliveryPostcode`.
+   [AppComposer.swift](../Sources/AppComposition/AppComposer.swift), [UserScope.swift](../Sources/AppComposition/UserScope.swift).
+
+7. **Two clocks in one checkout.** `makeCheckoutModel()` gives `DeliverySlotPolicy` the injected `now` but builds
+   `DiscountPolicy(now: { Date() })`, so a test that pins the time can't pin discount expiry.
+   [AppComposer.swift](../Sources/AppComposition/AppComposer.swift).
+
+8. **Networking depends on checkout.** `GroceryAPI` imports `Checkout` only so `RemoteOrderSubmitter` can conform to
+   `OrderSubmitting` and decode 409/422 into `CheckoutError`. That's a fair choice for an adapter, but it is why the
+   module graph has an arrow from infrastructure up into a rule module; if `Checkout` grows, every `GroceryAPI`
+   change recompiles against it. [RemoteLoaders.swift](../Sources/GroceryAPI/RemoteLoaders.swift).
+
+9. **Wire types are duplicated.** `ProductDTO`, `OrderDTO`, `DeliverySlotDTO`, `PlaceOrderRequestDTO` and friends are
+   declared in both `GroceryAPI/DTOs.swift` and `FakeGroceryAPI/Wire.swift`. A field added to one and not the other
+   only shows up as a decoding failure at run time. Contract tests in `GroceryAPITests` catch it today; a shared
+   wire module would make it a compile error. [DTOs.swift](../Sources/GroceryAPI/DTOs.swift),
+   [Wire.swift](../Sources/FakeGroceryAPI/Wire.swift).
+
+10. **Every `Remote…` adapter repeats the same init.** Seven classes each take `(client:baseURL:)` and build a
+    `GroceryAPIClient`. Passing a `GroceryAPIClient` in (made once by the composer) would shorten each and make the
+    base URL a single decision. [RemoteLoaders.swift](../Sources/GroceryAPI/RemoteLoaders.swift).
+
+11. **Ports with no adapter in the app.** `PaymentAuthorizer`, `PaymentMethod` and `RefundablePaymentMethod` have no
+    conformances; checkout uses the `PaymentChoice` enum instead. `LocalCatalogueLoader` and `FileCatalogueStore`
+    are tested but `AppComposer` never builds them. Either wire them in (a cached catalogue for offline search, a
+    payment step) or note them as teaching examples so readers don't hunt for the caller.
+    [Payment.swift](../Sources/Checkout/Payment.swift), [CatalogueCache.swift](../Sources/Storage/CatalogueCache.swift).
+
+12. **`RetryingHTTPClient` is never used.** It's built and tested in `HTTP`, but neither `live()` nor `UserScope`
+    wraps a client with it. Order submission already sends an `Idempotency-Key`, so it is safe to add.
+    [Decorators.swift](../Sources/HTTP/Decorators.swift), [AppComposer.swift](../Sources/AppComposition/AppComposer.swift).
