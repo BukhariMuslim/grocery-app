@@ -80,7 +80,8 @@ public final class AppComposer {
         if resetState { tokenStore.delete(account: User.demo.id.rawValue) }
 
         let composer = AppComposer(
-            httpClient: httpClient, baseURL: baseURL,
+            // Retries only GETs and requests with an Idempotency-Key (placing an order), so nothing is sent twice.
+            httpClient: RetryingHTTPClient(decoratee: httpClient), baseURL: baseURL,
             makeCartStore: { customer in
                 let url = URL.applicationSupportDirectory.appending(path: "cart-\(customer.rawValue).json")
                 if resetState { try? FileManager.default.removeItem(at: url) }
