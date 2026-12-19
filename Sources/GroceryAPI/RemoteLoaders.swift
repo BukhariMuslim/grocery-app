@@ -1,6 +1,5 @@
 import Foundation
 import CoreModels
-import Checkout
 import HTTP
 
 /// Shared plumbing: send an endpoint, map transport errors to `LoadError`.
@@ -84,7 +83,8 @@ public final class RemoteRecommendations: RecommendationLoading {
     }
 }
 
-public final class RemoteCatalogueQuery: CatalogueQuerying {
+/// Current stock and price for products, never from cache. `RemoteCatalogueQuery` in AppComposition adapts it for reorder.
+public final class RemoteAvailability: Sendable {
     private let api: GroceryAPIClient
 
     public init(client: HTTPClient, baseURL: URL) {
@@ -100,8 +100,32 @@ public final class RemoteCatalogueQuery: CatalogueQuerying {
     }
 }
 
+/// An order to place, in the API's terms.
+public struct NewOrder: Sendable {
+    public let cart: Cart
+    public let slot: DeliverySlotID
+    /// "standard" or "express"; the server prices delivery from it.
+    public let deliveryOptionID: String
+    public let discountCode: String?
+
+    public init(cart: Cart, slot: DeliverySlotID, deliveryOptionID: String, discountCode: String? = nil) {
+        self.cart = cart
+        self.slot = slot
+        self.deliveryOptionID = deliveryOptionID
+        self.discountCode = discountCode
+    }
+}
+
+/// Why the server refused an order (409 or 422). Anything else fails as a `LoadError`.
+public enum OrderRefusal: Error, Equatable, Sendable {
+    case outOfStock([ProductID])
+    case slotUnavailable
+    case discountRejected
+}
+
 /// Places orders. Each order gets an idempotency key, so a retried request can't place it twice.
-public final class RemoteOrderSubmitter: OrderSubmitting {
+/// Knows the API, not checkout's rules: `RemoteOrderSubmitter` in AppComposition adapts it to `OrderSubmitting`.
+public final class RemoteOrderPlacer: Sendable {
     private let api: GroceryAPIClient
     private let makeIdempotencyKey: @Sendable () -> String
 
@@ -111,23 +135,23 @@ public final class RemoteOrderSubmitter: OrderSubmitting {
         self.makeIdempotencyKey = makeIdempotencyKey
     }
 
-    public func submit(_ request: PlaceOrderRequest) async throws -> Order {
+    public func place(_ order: NewOrder) async throws -> Order {
         let body = PlaceOrderRequestDTO(
-            slotID: request.slot.rawValue,
-            delivery: request.delivery.id,
-            discountCode: request.discountCode,
-            lines: request.cart.lines.map { .init(productID: $0.productID.rawValue, quantity: $0.quantity) }
+            slotID: order.slot.rawValue,
+            delivery: order.deliveryOptionID,
+            discountCode: order.discountCode,
+            lines: order.cart.lines.map { .init(productID: $0.productID.rawValue, quantity: $0.quantity) }
         )
         let data = try GroceryJSON.encoder().encode(body)
         let (responseData, response) = try await api.send(GroceryEndpoints.placeOrder(data, idempotencyKey: makeIdempotencyKey()))
         if response.statusCode == 409 {
-            throw CheckoutError.outOfStock(try decodeOutOfStock(responseData))
+            throw OrderRefusal.outOfStock(try decodeOutOfStock(responseData))
         }
         if response.statusCode == 422 {
             struct Refusal: Decodable { let error: String }
             switch (try? GroceryJSON.decoder().decode(Refusal.self, from: responseData))?.error {
-            case "slot_unavailable": throw CheckoutError.slotUnavailable
-            case "discount_rejected": throw CheckoutError.discountRejected
+            case "slot_unavailable": throw OrderRefusal.slotUnavailable
+            case "discount_rejected": throw OrderRefusal.discountRejected
             default: throw LoadError(status: 422)
             }
         }
