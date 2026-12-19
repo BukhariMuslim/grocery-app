@@ -224,6 +224,22 @@ struct CheckoutModelTests {
         #expect(orders.discountCodes == ["WELCOME10"])
     }
 
+    @Test("Replacing a code with one that doesn't work sends no code and takes nothing off")
+    func replacedByInvalidCode() async {
+        let orders = OrderSubmitterStub()
+        let (sut, session, _) = makeSUT(cart: .sample(total: 40), orders: orders)
+        session.slot = .sample
+        session.paymentMethod = .payOnDelivery
+        sut.promo.code = "welcome10"
+        sut.promo.apply()
+        sut.promo.code = "nope"
+        sut.promo.apply()
+        #expect(session.discount == nil)
+        #expect(sut.discountText == nil)
+        await sut.placeOrderTapped()
+        #expect(orders.discountCodes == [nil])
+    }
+
     @Test("A code the server refuses is removed, and the total no longer takes it off")
     func codeRefused() async {
         let (sut, session, placed) = makeSUT(cart: .sample(total: 40), orders: OrderSubmitterStub(error: CheckoutError.discountRejected))

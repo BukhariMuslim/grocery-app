@@ -10,11 +10,21 @@ public final class CheckoutSession {
     public var slot: DeliverySlot?
     public var delivery: any DeliveryOption = StandardDelivery()
     public var paymentMethod: PaymentChoice?
-    public var discountCode: DiscountCode?
-    /// The code as entered, sent with the order so the server applies the same discount.
-    public var promoCode: String?
+    public var discount: AppliedDiscount?
 
     public init() {}
+}
+
+/// A promo code that passed `DiscountPolicy`: the rule prices the order here, and the code as entered is sent with
+/// the order so the server applies the same discount. One value, so the two can't get out of step.
+public struct AppliedDiscount: Equatable, Sendable {
+    public let code: String
+    public let rule: DiscountCode
+
+    public init(code: String, rule: DiscountCode) {
+        self.code = code
+        self.rule = rule
+    }
 }
 
 public enum PaymentChoice: String, CaseIterable, Identifiable, Sendable {
@@ -126,19 +136,16 @@ public final class PromoCodeModel {
 
     public func apply() {
         let entered = code.uppercased().trimmingCharacters(in: .whitespaces)
-        session.promoCode = nil
-        guard let discount = codes[entered] else {
-            session.discountCode = nil
+        session.discount = nil
+        guard let rule = codes[entered] else {
             message = String(localized: "That code isn't valid.", bundle: .module)
             return
         }
         do throws(DiscountError) {
-            _ = try policy.apply(discount, to: itemsTotal())
-            session.discountCode = discount
-            session.promoCode = entered
+            _ = try policy.apply(rule, to: itemsTotal())
+            session.discount = AppliedDiscount(code: entered, rule: rule)
             message = String(localized: "Code applied.", bundle: .module)
         } catch {
-            session.discountCode = nil
             switch error {
             case .expired:
                 message = String(localized: "That code has expired.", bundle: .module)
@@ -193,13 +200,13 @@ public final class CheckoutModel {
     }
 
     public var discountText: String? {
-        guard let code = session.discountCode, let discounted = try? policy.apply(code, to: cart().total) else { return nil }
+        guard let code = session.discount?.rule, let discounted = try? policy.apply(code, to: cart().total) else { return nil }
         return "−" + (cart().total - discounted).formatted(locale: locale)
     }
 
     public var totalText: String {
         var items = cart().total
-        if let code = session.discountCode, let discounted = try? policy.apply(code, to: items) { items = discounted }
+        if let code = session.discount?.rule, let discounted = try? policy.apply(code, to: items) { items = discounted }
         return (items + deliveryFee).formatted(locale: locale)
     }
 
@@ -208,7 +215,7 @@ public final class CheckoutModel {
         defer { isPlacingOrder = false }
         do {
             let order = try await placeOrder.execute(cart(), slot: session.slot?.id, delivery: session.delivery,
-                                                     discountCode: session.promoCode)
+                                                     discountCode: session.discount?.code)
             errorMessage = nil
             await onPlaced(order)
         } catch CheckoutError.outOfStock(let ids) {
@@ -219,8 +226,7 @@ public final class CheckoutModel {
             errorMessage = String(localized: "That delivery slot is no longer available. Choose another one.", bundle: .module)
             await slot.onAppear()
         } catch CheckoutError.discountRejected {
-            session.discountCode = nil
-            session.promoCode = nil
+            session.discount = nil
             errorMessage = String(localized: "That code can't be used on this order, so it was removed. Check the total and try again.", bundle: .module)
         } catch {
             errorMessage = String(localized: "Couldn't place your order. Nothing was charged; try again.", bundle: .module)

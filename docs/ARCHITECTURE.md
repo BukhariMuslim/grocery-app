@@ -477,8 +477,12 @@ classDiagram
         +slot: DeliverySlot?
         +delivery: any DeliveryOption
         +paymentMethod: PaymentChoice?
-        +discountCode: DiscountCode?
-        +promoCode: String?
+        +discount: AppliedDiscount?
+    }
+    class AppliedDiscount {
+        <<struct>>
+        +code: String
+        +rule: DiscountCode
     }
     class SlotPickerModel {
         <<MainActor Observable>>
@@ -527,7 +531,8 @@ classDiagram
     PromoCodeModel o-- DiscountPolicy
     CheckoutSession --> DeliveryOption
     CheckoutSession --> PaymentChoice
-    CheckoutSession --> DiscountCode
+    CheckoutSession *-- AppliedDiscount
+    AppliedDiscount --> DiscountCode
 
     class PlaceOrderUseCase {
         <<struct>>
@@ -1049,10 +1054,10 @@ should. They make good exercises.
    from its own copy of the table; with a real backend that table would come from the server (a lookup port or a
    validate-code endpoint) instead of being compiled in. [DiscountPolicy.swift](../Sources/Checkout/DiscountPolicy.swift).
 
-4. **`CheckoutSession` holds the discount twice.** `discountCode: DiscountCode?` (for pricing) and
-   `promoCode: String?` (for the server) must be set and cleared together, and that is done by hand in each branch of
-   `PromoCodeModel.apply()` and in the `discountRejected` branch of `placeOrderTapped()`. One applied-code value holding
-   both would make an out-of-step pair impossible. [CheckoutModels.swift](../Sources/CheckoutFeature/CheckoutModels.swift).
+4. **Done: `CheckoutSession` held the discount twice.** It had `discountCode: DiscountCode?` (for pricing) and
+   `promoCode: String?` (for the server), set and cleared together by hand in `PromoCodeModel.apply()` and
+   `placeOrderTapped()`. Now one `discount: AppliedDiscount?` holds both the code as entered and its rule, so they
+   can't get out of step. [CheckoutModels.swift](../Sources/CheckoutFeature/CheckoutModels.swift).
 
 5. **`CheckoutModel` knows too much.** Besides orchestrating, it prices the order itself (`deliveryFee`,
    `discountText`, `totalText` each re-apply `DiscountPolicy` and `DeliveryOption.fee`) and maps every
