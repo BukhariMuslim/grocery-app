@@ -26,7 +26,7 @@ let package = Package(
         // Networking
         .target(name: "HTTP"),
         .target(name: "GroceryAPI", dependencies: ["CoreModels", "Checkout", "HTTP"]),
-        .target(name: "FakeGroceryAPI", dependencies: ["CoreModels", "HTTP"], resources: [.process("Fixtures")]),
+        .target(name: "FakeGroceryAPI", dependencies: ["CoreModels", "Checkout", "HTTP"], resources: [.process("Fixtures")]),
 
         // Persistence
         .target(name: "Storage", dependencies: ["CoreModels"]),
