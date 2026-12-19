@@ -161,7 +161,6 @@ public final class AppComposer {
         guard let scope = userScope else { return nil }
         let session = CheckoutSession()                     // per flow: a new one for each checkout
         let policy = DiscountPolicy(now: { Date() })
-        let codes = ["WELCOME10": DiscountCode.percent(10, expires: .distantFuture, minimumSpend: Money(20))]
         let cart = scope.cart
         let router = self.router
         return CheckoutModel(
@@ -170,7 +169,7 @@ public final class AppComposer {
                                   policy: DeliverySlotPolicy(now: now, calendar: DeliverySlotPolicy.storeCalendar()),
                                   itemsTotal: { cart.cart.total }, postcode: "1011 AB", locale: locale),
             payment: PaymentPickerModel(session: session),
-            promo: PromoCodeModel(session: session, policy: policy, codes: codes, itemsTotal: { cart.cart.total }),
+            promo: PromoCodeModel(session: session, policy: policy, codes: DiscountCode.known, itemsTotal: { cart.cart.total }),
             placeOrder: PlaceOrderUseCase(orders: RemoteOrderSubmitter(client: scope.authenticatedClient, baseURL: baseURL),
                                           analytics: analytics),
             policy: policy,

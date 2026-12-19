@@ -80,6 +80,12 @@ struct DiscountPolicyTests {
         let code = DiscountCode.percent(10, expires: now.addingTimeInterval(60), minimumSpend: Money(20))
         #expect(throws: DiscountError.belowMinimumSpend(Money(20))) { try sut.apply(code, to: Money(19.99)) }
     }
+
+    @Test("Known codes are keyed in upper case, as the app and the server look them up")
+    func knownCodesAreUpperCase() {
+        #expect(!DiscountCode.known.isEmpty)
+        #expect(DiscountCode.known.keys.allSatisfy { $0 == $0.uppercased() })
+    }
 }
 
 @Suite("Reorder a past order")
