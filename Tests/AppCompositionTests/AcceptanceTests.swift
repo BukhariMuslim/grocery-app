@@ -51,7 +51,7 @@ struct AcceptanceTests {
         await milk.onAppear()
         await milk.addToCart()
 
-        let checkout = try #require(composer.makeCheckoutModel())
+        let checkout = try #require(composer.userScope).makeCheckoutModel()
         await checkout.slot.onAppear()
         let slot = try #require(checkout.slot.days.flatMap(\.slots).first { checkout.slot.isBookable($0) })
         checkout.slot.select(slot)
@@ -61,7 +61,7 @@ struct AcceptanceTests {
         #expect(composer.router.cartPath == [.orderConfirmation("A-1001")])
         #expect(composer.cart?.cart.isEmpty == true)
 
-        let history = try #require(composer.makeOrderHistoryModel())
+        let history = try #require(composer.userScope).makeOrderHistoryModel()
         await history.load()
         guard case .loaded(let rows) = history.state else { Issue.record("Expected order history"); return }
         #expect(rows.first?.title == "Order A-1001")
@@ -70,7 +70,7 @@ struct AcceptanceTests {
     @Test("Reordering adds what's in stock and says what isn't")
     func reorder() async throws {
         let composer = makeComposer(server: FakeGroceryServer(latency: .zero))
-        let history = try #require(composer.makeOrderHistoryModel())
+        let history = try #require(composer.userScope).makeOrderHistoryModel()
         await history.load()
 
         // A-1000 had eggs, orange juice and yoghurt; orange juice is sold out.

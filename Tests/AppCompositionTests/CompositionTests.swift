@@ -21,11 +21,25 @@ struct CompositionRootTests {
     }
 
     @Test("Customer screens need a signed-in customer")
-    func needsUser() {
+    func needsUser() throws {
         let sut = makeComposer()
-        #expect(sut.makeCheckoutModel() == nil)
+        #expect(sut.userScope == nil)       // checkout and order history are built on the scope, so there's none to build
         sut.signIn(.demo)
-        #expect(sut.makeCheckoutModel() != nil)
+        _ = try #require(sut.userScope).makeCheckoutModel()
+    }
+
+    @Test("Checkout delivers to the saved postcode, or the demo customer's when none is saved")
+    func postcodeFromPreferences() throws {
+        let preferences = Preferences(defaults: try #require(UserDefaults(suiteName: UUID().uuidString)))
+        preferences.deliveryPostcode = "3511 AB"
+        let saved = AppComposer(httpClient: FakeGroceryServer(latency: .zero), baseURL: FakeGroceryServer.baseURL,
+                                preferences: preferences)
+        saved.signIn(.demo)
+        #expect(try #require(saved.userScope).deliveryPostcode == "3511 AB")
+
+        let unsaved = makeComposer()
+        unsaved.signIn(.demo)
+        #expect(try #require(unsaved.userScope).deliveryPostcode == "1011 AB")
     }
 
     // The iOS simulator gives an app-less test bundle no Keychain, so this runs where saving works (macOS `swift test`).
@@ -66,8 +80,8 @@ struct CompositionRootTests {
     func checkoutPerFlow() throws {
         let sut = makeComposer()
         sut.signIn(.demo)
-        let first = try #require(sut.makeCheckoutModel())
-        let second = try #require(sut.makeCheckoutModel())
+        let first = try #require(sut.userScope).makeCheckoutModel()
+        let second = try #require(sut.userScope).makeCheckoutModel()
         first.payment.select(.payOnDelivery)
         #expect(second.payment.selected == nil)
     }

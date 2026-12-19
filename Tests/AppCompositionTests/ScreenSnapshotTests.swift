@@ -70,7 +70,7 @@ struct ScreenSnapshotTests {
     func checkout() async throws {
         let composer = makeComposer()
         try await addToCart(["milk"], with: composer)
-        let checkout = try #require(composer.makeCheckoutModel())
+        let checkout = try #require(composer.userScope).makeCheckoutModel()
         await checkout.slot.onAppear()
         let slot = try #require(checkout.slot.days.flatMap(\.slots).first { checkout.slot.isBookable($0) })
         checkout.slot.select(slot)
@@ -80,7 +80,7 @@ struct ScreenSnapshotTests {
 
     @Test("Order history")
     func orders() async throws {
-        let history = try #require(makeComposer().makeOrderHistoryModel())
+        let history = try #require(makeComposer().userScope).makeOrderHistoryModel()
         await history.load()
         assertScreen(OrderHistoryView(model: history))
     }
