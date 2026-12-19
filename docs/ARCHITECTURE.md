@@ -318,7 +318,8 @@ classDiagram
 ## 4. Checkout rules (`Checkout`)
 
 The business rules for placing an order. Each rule is a small `Sendable` value with its clock injected, so tests
-pin the time. `PlaceOrderUseCase` checks what it can locally, then hands the order to an `OrderSubmitting`.
+pin the time. A `PlaceOrderRequest` can only be made for a non-empty cart with a slot; `PlaceOrderUseCase` hands
+it to an `OrderSubmitting` and records the order.
 
 ```mermaid
 classDiagram
@@ -367,11 +368,19 @@ classDiagram
         <<struct>>
         -orders: OrderSubmitting
         -analytics: AnalyticsTracking
-        +execute(Cart, slot: DeliverySlotID?, delivery: any DeliveryOption, discountCode: String?) async throws Order
+        +execute(PlaceOrderRequest) async throws Order
     }
     class OrderSubmitting {
         <<protocol>>
-        +submit(Cart, slot: DeliverySlotID, delivery: any DeliveryOption, discountCode: String?) async throws Order
+        +submit(PlaceOrderRequest) async throws Order
+    }
+    class PlaceOrderRequest {
+        <<struct>>
+        +cart: Cart
+        +slot: DeliverySlotID
+        +delivery: any DeliveryOption
+        +discountCode: String?
+        +init(cart, slot: DeliverySlotID?, delivery, discountCode) throws CheckoutError
     }
     class AnalyticsTracking {
         <<protocol>>
@@ -435,8 +444,10 @@ classDiagram
     DiscountPolicy --> DiscountError
     PlaceOrderUseCase o-- OrderSubmitting
     PlaceOrderUseCase o-- AnalyticsTracking
-    PlaceOrderUseCase --> CheckoutError
-    PlaceOrderUseCase --> DeliveryOption
+    PlaceOrderUseCase --> PlaceOrderRequest
+    OrderSubmitting --> PlaceOrderRequest
+    PlaceOrderRequest --> CheckoutError
+    PlaceOrderRequest --> DeliveryOption
     NoAnalytics ..|> AnalyticsTracking
     ReorderService o-- CatalogueQuerying
     ReorderService --> PastOrder
@@ -654,7 +665,7 @@ classDiagram
     class RemoteCatalogueQuery
     class RemoteOrderSubmitter {
         -makeIdempotencyKey: closure -> String
-        +submit(Cart, slot, delivery, discountCode) async throws Order
+        +submit(PlaceOrderRequest) async throws Order
     }
     class ProductLoader {
         <<protocol>>
@@ -1035,11 +1046,11 @@ Files: [`AppComposer.swift`](../Sources/AppComposition/AppComposer.swift), [`Use
 Things the diagrams make visible. None is a bug today; each is a place where the next change will cost more than it
 should. They make good exercises.
 
-1. **The order request is a growing parameter list.** `OrderSubmitting.submit(_:slot:delivery:discountCode:)` and
-   `PlaceOrderUseCase.execute(_:slot:delivery:discountCode:)` gained a parameter with every checkout feature, and
-   `CheckoutModel.placeOrderTapped()` copies them one by one out of `CheckoutSession`. Payment is the next one.
-   A `PlaceOrderRequest` value (cart, slot, delivery, discount code, payment) would keep both signatures stable.
-   [Ordering.swift](../Sources/Checkout/Ordering.swift), [CheckoutModels.swift](../Sources/CheckoutFeature/CheckoutModels.swift).
+1. **Done: the order request was a growing parameter list.** `OrderSubmitting.submit(_:slot:delivery:discountCode:)`
+   and `PlaceOrderUseCase.execute(_:slot:delivery:discountCode:)` gained a parameter with every checkout feature. Both
+   now take one `PlaceOrderRequest`, so the next choice (payment) is a new property, not a new parameter on every
+   conformance. Its initializer throws `emptyCart` or `noDeliverySlot`, so a request that exists can always be sent.
+   [Ordering.swift](../Sources/Checkout/Ordering.swift).
 
 2. **Done: the checkout rules existed twice.** `FakeGroceryServer` used to re-implement the delivery fee, the
    same-day cut-off and the discount in minor units, because `FakeGroceryAPI` didn't depend on `Checkout`; only the

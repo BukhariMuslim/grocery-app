@@ -22,7 +22,7 @@ each course (see the README). They sit on their own line of history, one commit 
 - `ProductID`, `OrderID`, `CustomerID`, `DeliverySlotID`: `ProductID(rawValue: "milk")` or a string literal, `"milk"`.
 - `Product(id:name:price:wasPrice:stock:imageURL:)`, `isInStock`.
 - `Cart`: lines change only through `add(_:quantity:)`, `setQuantity(_:of:)`, `remove(_:)`; 20 per product at most.
-- `OrderSubmitting.submit(_ cart: Cart, slot: DeliverySlotID) async throws -> Order`.
+- `OrderSubmitting.submit(_ request: PlaceOrderRequest) async throws -> Order`; `PlaceOrderRequest(cart:slot:delivery:discountCode:)` throws `emptyCart` or `noDeliverySlot`.
 - Ports in `CoreModels`: `ProductLoader`, `ProductSearch`, `DeliverySlotLoading`, `OrderHistoryLoading`, all throwing `LoadError`.
 - `HTTPClient.data(for:) async throws -> (Data, HTTPURLResponse)`; base URL `https://api.example.com`, served by `FakeGroceryServer` in development and tests.
 

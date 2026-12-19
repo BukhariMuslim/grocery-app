@@ -452,10 +452,10 @@ final class OrderSubmitterStub: OrderSubmitting, @unchecked Sendable {
     private(set) var discountCodes: [String?] = []
     init(error: Error? = nil) { self.error = error }
 
-    func submit(_ cart: Cart, slot: DeliverySlotID, delivery: any DeliveryOption, discountCode: String?) async throws -> Order {
-        discountCodes.append(discountCode)
+    func submit(_ request: PlaceOrderRequest) async throws -> Order {
+        discountCodes.append(request.discountCode)
         if let error { throw error }
-        return Order(id: "A-1001", placedAt: .distantPast, lines: cart.lines, slotID: slot)
+        return Order(id: "A-1001", placedAt: .distantPast, lines: request.cart.lines, slotID: request.slot)
     }
 }
 
