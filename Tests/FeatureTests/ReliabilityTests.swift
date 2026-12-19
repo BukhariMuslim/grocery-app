@@ -82,3 +82,55 @@ final class NotificationPermissionStub: NotificationPermission, @unchecked Senda
         return current == .authorized
     }
 }
+
+@MainActor
+@Suite("Live delivery tracking")
+struct DeliveryTrackerTests {
+    private let ireland = Locale(identifier: "en_IE")
+
+    @Test("Shows each status and stops once the order is delivered")
+    func followsUntilDelivered() async {
+        let tracking = DeliveryTrackingStub([.picking, .outForDelivery(eta: nil), .delivered])
+        let sut = DeliveryTrackerModel(tracking: tracking, locale: ireland, interval: .zero)
+
+        await sut.track(order: "A-1001")     // returns only because the stream ended
+
+        #expect(sut.statusText == "Delivered")
+        #expect(await tracking.checks == 3)
+    }
+
+    @Test("Leaving the screen stops tracking and releases the model")
+    func cancelStopsAndReleases() async {
+        let tracking = DeliveryTrackingStub(repeating: .picking)
+        weak var weakSUT: DeliveryTrackerModel?
+
+        do {
+            let sut = DeliveryTrackerModel(tracking: tracking, locale: ireland, interval: .milliseconds(5))
+            weakSUT = sut
+            let screenTask = Task { await sut.track(order: "A-1001") }   // what .task does for the screen
+            while await tracking.checks < 2 { await Task.yield() }
+            screenTask.cancel()
+            await screenTask.value
+        }
+        try? await Task.sleep(for: .milliseconds(20))      // a check already running when the screen closed may finish
+        let checksAfterLeaving = await tracking.checks
+        try? await Task.sleep(for: .milliseconds(50))      // ten polling intervals: none should happen
+
+        #expect(weakSUT == nil, "DeliveryTrackerModel should be deallocated. Potential retain cycle.")
+        #expect(await tracking.checks == checksAfterLeaving, "Polling should stop when the screen goes away.")
+    }
+}
+
+/// Returns the given statuses in order, then keeps returning the last one.
+actor DeliveryTrackingStub: DeliveryTracking {
+    private var statuses: [DeliveryStatus]
+    private(set) var checks = 0
+
+    init(_ statuses: [DeliveryStatus]) { self.statuses = statuses }
+    init(repeating status: DeliveryStatus) { self.statuses = [status] }
+
+    func status(of order: OrderID) async throws -> DeliveryStatus {
+        checks += 1
+        return statuses.count > 1 ? statuses.removeFirst() : statuses[0]
+    }
+}

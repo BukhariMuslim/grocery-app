@@ -86,7 +86,8 @@ private struct SignedInView: View {
         case .checkout:
             ModelHost(model: scope.makeCheckoutModel()) { CheckoutView(model: $0) }
         case .orderConfirmation(let id):
-            OrderConfirmationView(orderID: id, continueShopping: { router.continueShopping() })
+            OrderConfirmationView(orderID: id, makeTracker: composer.makeDeliveryTrackerModel,
+                                  continueShopping: { router.continueShopping() })
         case .cart, .orders:
             EmptyView()     // tabs, not pushed screens
         }
@@ -114,19 +115,29 @@ private struct OrdersScreen: View {
 
 private struct OrderConfirmationView: View {
     let orderID: OrderID
+    let makeTracker: () -> DeliveryTrackerModel?
     let continueShopping: () -> Void
+    @State private var tracker: DeliveryTrackerModel?
 
     var body: some View {
         ContentUnavailableView {
             Label(String(localized: "Order placed", bundle: .module), systemImage: "checkmark.circle")
         } description: {
             Text("Order \(orderID.rawValue) is on its way to being picked.", bundle: .module)
+            if let status = tracker?.statusText {
+                Text(status).accessibilityIdentifier("order.liveStatus")
+            }
         } actions: {
             Button(String(localized: "Continue shopping", bundle: .module), action: continueShopping)
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("order.continueShopping")
         }
         .navigationBarBackButtonHidden()
+        .task {
+            // Leaving the screen cancels this task, which stops the tracking.
+            if tracker == nil { tracker = makeTracker() }
+            await tracker?.track(order: orderID)
+        }
     }
 }
 

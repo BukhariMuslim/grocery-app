@@ -33,3 +33,23 @@ public enum TrackingError: Error, Equatable, Sendable {
 public protocol DeliveryTracking: Sendable {
     func status(of order: OrderID) async throws -> DeliveryStatus
 }
+
+extension DeliveryTracking {
+    /// The order's status now and after each `interval`, until it's delivered or the caller stops listening.
+    /// A failed check is skipped; the next one tries again.
+    public func updates(for order: OrderID, every interval: Duration = .seconds(30)) -> AsyncStream<DeliveryStatus> {
+        AsyncStream { continuation in
+            let polling = Task {
+                while !Task.isCancelled {
+                    if let status = try? await status(of: order) {
+                        continuation.yield(status)
+                        if status == .delivered { break }
+                    }
+                    try? await Task.sleep(for: interval)
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in polling.cancel() }   // the listener stopped: stop polling
+        }
+    }
+}

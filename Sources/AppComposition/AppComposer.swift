@@ -154,6 +154,11 @@ public final class AppComposer {
         return ProductDetailModel(id: id, loader: makeProductLoader(), cart: cart, locale: services.locale)
     }
 
+    /// Nil when tracking is off or unavailable (release builds have no tracking service yet).
+    public func makeDeliveryTrackerModel() -> DeliveryTrackerModel? {
+        guard let tracking = services.tracking else { return nil }
+        return DeliveryTrackerModel(tracking: tracking, locale: services.locale)
+    }
 
     public func makeDeliveryUpdatesModel() -> DeliveryUpdatesModel {
         DeliveryUpdatesModel(permission: SystemNotificationPermission())
