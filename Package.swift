@@ -10,8 +10,12 @@ let package = Package(
     products: [
         .library(name: "GroceryKit", targets: ["CoreModels", "Checkout", "HTTP", "GroceryAPI", "Storage", "DesignSystem",
                                                     "SearchFeature", "ProductDetailFeature", "CartFeature",
-                                                    "CheckoutFeature", "OrderHistoryFeature"]),
+                                                    "CheckoutFeature", "OrderHistoryFeature", "AppComposition"]),
         .library(name: "FakeGroceryAPI", targets: ["FakeGroceryAPI"]),
+    ],
+    dependencies: [
+        // Testing in Swift: snapshot tests (test target only; the app doesn't link it).
+        .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.18.0"),
     ],
     targets: [
         // System Design
@@ -34,6 +38,18 @@ let package = Package(
         .target(name: "CheckoutFeature", dependencies: ["CoreModels", "Checkout", "DesignSystem"], resources: [.process("Resources")]),
         .target(name: "OrderHistoryFeature", dependencies: ["CoreModels", "Checkout", "DesignSystem"], resources: [.process("Resources")]),
 
+        // Testing in Swift
+        // The composition root: the only module that knows every other one. The app target just starts it.
+        // Main-actor by default, like an app target.
+        .target(name: "AppComposition", dependencies: [
+            "CoreModels", "Checkout", "HTTP", "GroceryAPI", "FakeGroceryAPI", "Storage", "DesignSystem",
+            "SearchFeature", "ProductDetailFeature", "CartFeature", "CheckoutFeature", "OrderHistoryFeature",
+        ], resources: [.process("Resources")], swiftSettings: [
+            .defaultIsolation(MainActor.self),
+            .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+            .enableUpcomingFeature("InferIsolatedConformances"),
+        ]),
+
         .testTarget(name: "CoreModelsTests", dependencies: ["CoreModels"]),
         .testTarget(name: "CheckoutTests", dependencies: ["Checkout"]),
         .testTarget(name: "HTTPTests", dependencies: ["HTTP"]),
@@ -41,6 +57,16 @@ let package = Package(
         .testTarget(name: "StorageTests", dependencies: ["Storage"]),
         .testTarget(name: "FeatureTests", dependencies: ["DesignSystem", "SearchFeature", "ProductDetailFeature",
                                                          "CartFeature", "CheckoutFeature", "OrderHistoryFeature"]),
+        // Testing in Swift
+        .testTarget(name: "SnapshotTests", dependencies: [
+            "SearchFeature", "CartFeature",
+            .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
+        ], exclude: ["__Snapshots__"]),
+        .testTarget(name: "AppCompositionTests", dependencies: [
+            "AppComposition", "CoreModels", "FakeGroceryAPI",
+            "SearchFeature", "ProductDetailFeature", "CartFeature", "CheckoutFeature", "OrderHistoryFeature",
+            .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
+        ], exclude: ["__Snapshots__"]),
     ],
     swiftLanguageModes: [.v6]
 )

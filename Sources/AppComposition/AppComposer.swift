@@ -16,13 +16,13 @@ import FakeGroceryAPI
 
 /// Builds the app's objects. The only place that knows the concrete types.
 @MainActor
-final class AppComposer {
-    let baseURL: URL
-    let httpClient: HTTPClient
+public final class AppComposer {
+    public let baseURL: URL
+    public let httpClient: HTTPClient
     /// The grocery API every `Remote…` adapter sends through, made once here.
-    let api: GroceryAPIClient
-    let imageLoader: ImageLoading
-    let cart: CartModel
+    public let api: GroceryAPIClient
+    public let imageLoader: ImageLoading
+    public let cart: CartModel
 
     private let orderStore: OrderStore?
     private let analytics: AnalyticsTracking
@@ -30,7 +30,7 @@ final class AppComposer {
     private let now: @Sendable () -> Date
 
     /// The outer edges are parameters, so acceptance tests build the real app around fakes.
-    init(httpClient: HTTPClient, baseURL: URL, cartStore: CartStore = InMemoryCartStore(),
+    public init(httpClient: HTTPClient, baseURL: URL, cartStore: CartStore = InMemoryCartStore(),
                 orderStore: OrderStore? = nil, analytics: AnalyticsTracking = NoAnalytics(),
                 locale: Locale = .current, now: @escaping @Sendable () -> Date = Date.init) {
         self.httpClient = httpClient
@@ -45,7 +45,7 @@ final class AppComposer {
     }
 
     /// The app as it runs. Debug talks to the fake server; launch arguments: `-scenario`, `-reset-state`.
-    static func live(arguments: [String] = ProcessInfo.processInfo.arguments, locale: Locale = .current) -> AppComposer {
+    public static func live(arguments: [String] = ProcessInfo.processInfo.arguments, locale: Locale = .current) -> AppComposer {
         #if DEBUG
         let scenario = value(after: "-scenario", in: arguments).flatMap(FakeGroceryServer.Scenario.init) ?? .normal
         let httpClient: HTTPClient = FakeGroceryServer(scenario: scenario)
@@ -65,23 +65,24 @@ final class AppComposer {
 
     // MARK: Screens
 
-    func makeSearchModel(onSelect: @escaping @MainActor (ProductID) -> Void) -> SearchModel {
+    public func makeSearchModel(onSelect: @escaping @MainActor (ProductID) -> Void) -> SearchModel {
         SearchModel(search: RemoteProductSearch(api: api), locale: locale,
                     actions: .init(selectProduct: onSelect),
                     prefetcher: ThumbnailPrefetcher(loader: imageLoader))
     }
 
-    func makeProductDetailModel(id: ProductID) -> ProductDetailModel {
+    public func makeProductDetailModel(id: ProductID) -> ProductDetailModel {
         ProductDetailModel(id: id, loader: RemoteProductLoader(api: api), cart: cart, locale: locale)
     }
 
-    func makeCheckoutModel(onPlaced: @escaping @MainActor (Order) async -> Void) -> CheckoutModel {
+    public func makeCheckoutModel(onPlaced: @escaping @MainActor (Order) async -> Void) -> CheckoutModel {
         let session = CheckoutSession()
         let policy = DiscountPolicy(now: { Date() })
         let cart = self.cart
         return CheckoutModel(
             session: session,
             slot: SlotPickerModel(session: session, loader: RemoteDeliverySlotLoader(api: api),
+                                  policy: DeliverySlotPolicy(now: now, calendar: DeliverySlotPolicy.storeCalendar()),
                                   itemsTotal: { cart.cart.total }, postcode: "1011 AB", locale: locale),
             payment: PaymentPickerModel(session: session),
             promo: PromoCodeModel(session: session, policy: policy, codes: DiscountCode.known, itemsTotal: { cart.cart.total }),
@@ -96,7 +97,7 @@ final class AppComposer {
             })
     }
 
-    func makeOrderHistoryModel() -> OrderHistoryModel {
+    public func makeOrderHistoryModel() -> OrderHistoryModel {
         let reorder = ReorderService(catalogue: RemoteCatalogueQuery(availability: RemoteAvailability(api: api)))
         let cart = self.cart
         return OrderHistoryModel(
@@ -109,6 +110,10 @@ final class AppComposer {
                 await cart.replace(with: result.cart)
                 return result
             })
+    }
+
+    public func makeDeliveryUpdatesModel() -> DeliveryUpdatesModel {
+        DeliveryUpdatesModel(permission: SystemNotificationPermission())
     }
 
     private static func value(after flag: String, in arguments: [String]) -> String? {

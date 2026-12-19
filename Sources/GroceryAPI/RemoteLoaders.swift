@@ -82,7 +82,7 @@ public final class RemoteOrderHistory: OrderHistoryLoading {
     }
 }
 
-/// Current stock and price for products, never from cache. `RemoteCatalogueQuery` in the composition root adapts it for reorder.
+/// Current stock and price for products, never from cache. `RemoteCatalogueQuery` in AppComposition adapts it for reorder.
 public final class RemoteAvailability: Sendable {
     private let api: GroceryAPIClient
 
@@ -123,7 +123,7 @@ public enum OrderRefusal: Error, Equatable, Sendable {
 }
 
 /// Places orders. Each order gets an idempotency key, so a retried request can't place it twice.
-/// Knows the API, not checkout's rules: `RemoteOrderSubmitter` in the composition root adapts it to `OrderSubmitting`.
+/// Knows the API, not checkout's rules: `RemoteOrderSubmitter` in AppComposition adapts it to `OrderSubmitting`.
 public final class RemoteOrderPlacer: Sendable {
     private let api: GroceryAPIClient
     private let makeIdempotencyKey: @Sendable () -> String

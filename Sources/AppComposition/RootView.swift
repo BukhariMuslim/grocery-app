@@ -7,23 +7,27 @@ import CartFeature
 import CheckoutFeature
 import OrderHistoryFeature
 
-/// The whole app: three tabs.
-struct RootView: View {
+/// The whole app: three tabs. The app target only creates this with `AppComposer.live()`.
+public struct RootView: View {
     let composer: AppComposer
     @State private var tab = Tab.shop
 
     enum Tab: Hashable { case shop, orders, cart }
 
-    var body: some View {
+    public init(composer: AppComposer) {
+        self.composer = composer
+    }
+
+    public var body: some View {
         TabView(selection: $tab) {
             ShopTab(composer: composer)
-                .tabItem { Label(String(localized: "Shop"), systemImage: "basket") }
+                .tabItem { Label(String(localized: "Shop", bundle: .module), systemImage: "basket") }
                 .tag(Tab.shop)
             OrdersTab(composer: composer)
-                .tabItem { Label(String(localized: "Orders"), systemImage: "list.bullet.rectangle") }
+                .tabItem { Label(String(localized: "Orders", bundle: .module), systemImage: "list.bullet.rectangle") }
                 .tag(Tab.orders)
             CartTab(composer: composer, continueShopping: { tab = .shop })
-                .tabItem { Label(String(localized: "Cart"), systemImage: "cart") }
+                .tabItem { Label(String(localized: "Cart", bundle: .module), systemImage: "cart") }
                 .badge(composer.cart.itemCount)
                 .tag(Tab.cart)
         }
@@ -53,15 +57,19 @@ private struct ShopTab: View {
 private struct OrdersTab: View {
     let composer: AppComposer
     @State private var model: OrderHistoryModel?
+    @State private var deliveryUpdates: DeliveryUpdatesModel?
 
     var body: some View {
         NavigationStack {
             Group {
-                if let model { OrderHistoryView(model: model) } else { ProgressView() }
+                if let model { OrderHistoryView(model: model, deliveryUpdates: deliveryUpdates) } else { ProgressView() }
             }
         }
         .onAppear {
-            if model == nil { model = composer.makeOrderHistoryModel() }
+            if model == nil {
+                model = composer.makeOrderHistoryModel()
+                deliveryUpdates = composer.makeDeliveryUpdatesModel()
+            }
         }
     }
 }
@@ -103,11 +111,11 @@ private struct OrderConfirmationView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label(String(localized: "Order placed"), systemImage: "checkmark.circle")
+            Label(String(localized: "Order placed", bundle: .module), systemImage: "checkmark.circle")
         } description: {
-            Text("Order \(orderID.rawValue) is on its way to being picked.")
+            Text("Order \(orderID.rawValue) is on its way to being picked.", bundle: .module)
         } actions: {
-            Button(String(localized: "Continue shopping"), action: continueShopping)
+            Button(String(localized: "Continue shopping", bundle: .module), action: continueShopping)
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("order.continueShopping")
         }

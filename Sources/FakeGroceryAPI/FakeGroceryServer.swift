@@ -161,12 +161,13 @@ public final class FakeGroceryServer: HTTPClient, @unchecked Sendable {
     }
 
     /// The server's own checks, so a stale or modified app can't book a closed slot or claim a discount.
-    /// The discount runs the same `DiscountPolicy` the app applies before it sends the order.
+    /// They run the same `DeliverySlotPolicy` and `DiscountPolicy` the app applies before it sends the order.
     private func isBookable(_ slotID: String) -> Bool {
-        guard let slot = deliverySlots().first(where: { $0.id == slotID }), slot.available, slot.start > now() else { return false }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Europe/Amsterdam")!
-        return !calendar.isDate(slot.start, inSameDayAs: now()) || calendar.component(.hour, from: now()) < 14
+        guard let slot = deliverySlots().first(where: { $0.id == slotID }) else { return false }
+        let domain = DeliverySlot(id: DeliverySlotID(rawValue: slot.id), start: slot.start, end: slot.end,
+                                  fee: Money(minorUnits: slot.feeMinor, currency: Currency(code: slot.currency)),
+                                  isAvailable: slot.available)
+        return DeliverySlotPolicy(now: now, calendar: DeliverySlotPolicy.storeCalendar()).isBookable(domain)
     }
 
     /// The discount in cents; nil when the code is unknown or `DiscountPolicy` refuses it for these items.

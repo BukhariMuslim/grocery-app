@@ -47,16 +47,18 @@ public final class SlotPickerModel {
     public private(set) var errorMessage: String?
     private let session: CheckoutSession
     private let loader: DeliverySlotLoading
+    private let policy: DeliverySlotPolicy
     private let itemsTotal: () -> Money
     private let postcode: String
     private let locale: Locale
     private let timeZone: TimeZone
 
-    public init(session: CheckoutSession, loader: DeliverySlotLoading,
+    public init(session: CheckoutSession, loader: DeliverySlotLoading, policy: DeliverySlotPolicy,
                 itemsTotal: @escaping () -> Money, postcode: String,
                 locale: Locale = .current, timeZone: TimeZone = TimeZone(identifier: "Europe/Amsterdam")!) {
         self.session = session
         self.loader = loader
+        self.policy = policy
         self.itemsTotal = itemsTotal
         self.postcode = postcode
         self.locale = locale
@@ -68,8 +70,8 @@ public final class SlotPickerModel {
 
     public func select(_ delivery: any DeliveryOption) { session.delivery = delivery }
 
-    /// Available and not started yet.
-    public func isBookable(_ slot: DeliverySlot) -> Bool { slot.isAvailable && slot.start > .now }
+    /// Available, in the future, and not same-day after the cutoff.
+    public func isBookable(_ slot: DeliverySlot) -> Bool { policy.isBookable(slot) }
 
     public func onAppear() async {
         do {

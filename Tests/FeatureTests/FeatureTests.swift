@@ -156,6 +156,7 @@ struct CheckoutModelTests {
         let sut = CheckoutModel(
             session: session,
             slot: SlotPickerModel(session: session, loader: SlotLoaderStub(),
+                                  policy: DeliverySlotPolicy(now: { now }, calendar: DeliverySlotPolicy.storeCalendar()),
                                   itemsTotal: { cart.total }, postcode: "1011 AB", locale: ireland),
             payment: PaymentPickerModel(session: session),
             promo: PromoCodeModel(session: session, policy: policy, codes: codes, itemsTotal: { cart.total }),
@@ -194,6 +195,21 @@ struct CheckoutModelTests {
         sut.slot.select(ExpressDelivery())
         #expect(sut.deliveryText == "€9.99")
         #expect(sut.totalText == "€69.99")
+    }
+
+    @Test("Same-day slots can't be chosen after 14:00 store time")
+    func sameDayCutoff() {
+        let afterCutoff = Date(timeIntervalSince1970: 1_800_019_800)             // 14:30 in Amsterdam
+        let (sut, session, _) = makeSUT(cart: .sample(), orders: OrderSubmitterStub(), now: afterCutoff)
+        let tonight = DeliverySlot(id: "today-18", start: Date(timeIntervalSince1970: 1_800_028_800),
+                                   end: Date(timeIntervalSince1970: 1_800_036_000), fee: Money(4.99))
+        let tomorrow = DeliverySlot(id: "tomorrow-08", start: Date(timeIntervalSince1970: 1_800_086_400),
+                                    end: Date(timeIntervalSince1970: 1_800_093_600), fee: Money(3.99))
+
+        sut.slot.select(tonight)
+        #expect(session.slot == nil)
+        sut.slot.select(tomorrow)
+        #expect(session.slot == tomorrow)
     }
 
     @Test("Sends the applied code with the order")
@@ -342,7 +358,7 @@ struct LocalizationTests {
 
     @Test("There is a catalog to check")
     func catalogsFound() {
-        #expect(Self.catalogs.count >= 6)   // the design system and five features; the app keeps its own
+        #expect(Self.catalogs.count >= 7)
     }
 
     @Test("Every module's catalog has a Dutch translation of every string", arguments: catalogs)

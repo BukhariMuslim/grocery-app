@@ -149,6 +149,17 @@
         }
       }
     },
+    "Get delivery updates": {
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bezorgupdates ontvangen"
+          }
+        }
+      }
+    },
     "No orders yet": {
       "extractionState": "manual",
       "localizations": {
@@ -156,6 +167,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nog geen bestellingen"
+          }
+        }
+      }
+    },
+    "Open Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Instellingen"
           }
         }
       }
@@ -211,6 +233,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opnieuw bestellen"
+          }
+        }
+      }
+    },
+    "Turn on": {
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aanzetten"
+          }
+        }
+      }
+    },
+    "Turn on notifications in Settings to get delivery updates.": {
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zet meldingen aan in Instellingen om bezorgupdates te ontvangen."
           }
         }
       }
