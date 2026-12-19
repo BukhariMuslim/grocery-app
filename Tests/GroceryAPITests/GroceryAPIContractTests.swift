@@ -50,6 +50,25 @@ struct GroceryAPIContractTests {
         #expect(eggs.stock == 2)
     }
 
+    @Test("Availability gives current stock and price, and leaves out products it doesn't know")
+    func availability() async throws {
+        let stock = try await RemoteAvailability(client: server, baseURL: baseURL).availability(of: ["eggs", "milk", "unicorn"])
+        #expect(Set(stock.keys) == ["eggs", "milk"])
+        #expect(stock["eggs"]?.stock == 2)
+        #expect(stock["eggs"]?.price == Money(4.49))
+        #expect(stock["milk"]?.price == Money(1.19))
+    }
+
+    @Test("Recommendations are three in-stock offers that aren't in the cart")
+    func recommendations() async throws {
+        var cart = Cart()
+        try cart.add("eggs", name: "Eggs", price: Money(4.49))
+        let picks = try await RemoteRecommendations(client: server, baseURL: baseURL).recommendations(for: cart)
+        #expect(picks.count == 3)
+        #expect(!picks.contains { $0.id == "eggs" })
+        #expect(picks.allSatisfy { $0.isInStock && $0.wasPrice != nil })
+    }
+
     @Test("A missing product is notFound")
     func missingProduct() async {
         await #expect(throws: LoadError.notFound) {

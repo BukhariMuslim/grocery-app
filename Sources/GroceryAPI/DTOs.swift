@@ -2,6 +2,7 @@ import Foundation
 import CoreModels
 
 // The API's wire format. Only this module knows these shapes; mappers turn them into CoreModels types.
+// FakeGroceryAPI has its own copy on purpose (see Wire.swift); the contract tests keep the two in step.
 
 struct ProductDTO: Codable, Equatable {
     let id: String

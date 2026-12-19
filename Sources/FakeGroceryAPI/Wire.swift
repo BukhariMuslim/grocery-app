@@ -1,7 +1,9 @@
 import Foundation
 
-// The server's side of the JSON contract. Deliberately separate from GroceryAPI's DTOs:
-// the contract tests decode what this server sends with the app's real mappers.
+// The server's side of the JSON contract. Deliberately separate from GroceryAPI's DTOs, even where they look alike:
+// this stands in for a backend the app doesn't share code with, and the two sides differ where that matters (the
+// server accepts orders from older apps that send no delivery option). What they share is the JSON, and the contract
+// tests in GroceryAPITests pin it: every endpoint decodes what this server sends with the app's real mappers.
 
 struct ProductDTO: Codable {
     let id: String

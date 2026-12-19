@@ -1154,11 +1154,14 @@ should. They make good exercises.
    `LegacyDeliveryTrackingAdapter`. [RemoteLoaders.swift](../Sources/GroceryAPI/RemoteLoaders.swift),
    [CheckoutAdapters.swift](../Sources/AppComposition/CheckoutAdapters.swift).
 
-9. **Wire types are duplicated.** `ProductDTO`, `OrderDTO`, `DeliverySlotDTO`, `PlaceOrderRequestDTO` and friends are
-   declared in both `GroceryAPI/DTOs.swift` and `FakeGroceryAPI/Wire.swift`. A field added to one and not the other
-   only shows up as a decoding failure at run time. Contract tests in `GroceryAPITests` catch it today; a shared
-   wire module would make it a compile error. [DTOs.swift](../Sources/GroceryAPI/DTOs.swift),
-   [Wire.swift](../Sources/FakeGroceryAPI/Wire.swift).
+9. **Kept on purpose: the wire types exist twice.** `ProductDTO`, `OrderDTO`, `PlaceOrderRequestDTO` and friends are
+   declared in both `GroceryAPI/DTOs.swift` and `FakeGroceryAPI/Wire.swift`. A shared wire module would make drift a
+   compile error, but the fake stands in for a separate backend, and each copy changes for its own reason: the app's
+   decodes leniently (lossy lists, unknown order statuses), the server's accepts older apps. What both share is the
+   JSON contract, and the contract tests in `GroceryAPITests` state it, now for every endpoint, availability and
+   recommendations included.
+   [DTOs.swift](../Sources/GroceryAPI/DTOs.swift), [Wire.swift](../Sources/FakeGroceryAPI/Wire.swift),
+   [GroceryAPIContractTests.swift](../Tests/GroceryAPITests/GroceryAPIContractTests.swift).
 
 10. **Every `Remote…` adapter repeats the same init.** Seven classes each take `(client:baseURL:)` and build a
     `GroceryAPIClient`. Passing a `GroceryAPIClient` in (made once by the composer) would shorten each and make the
