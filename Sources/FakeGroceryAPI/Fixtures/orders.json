@@ -1,0 +1,106 @@
+{
+ "orders": [
+  {
+   "id": "A-0998",
+   "placed_at": "2026-11-28T09:12:44.512Z",
+   "status": "delivered",
+   "currency": "EUR",
+   "delivery_fee_minor": 399,
+   "slot_id": "2026-11-29-10",
+   "lines": [
+    {
+     "product_id": "milk",
+     "name": "Whole Milk 1L",
+     "quantity": 3,
+     "unit_price_minor": 115
+    },
+    {
+     "product_id": "bread",
+     "name": "Sourdough Bread",
+     "quantity": 1,
+     "unit_price_minor": 310
+    },
+    {
+     "product_id": "bananas",
+     "name": "Bananas, bunch of 5",
+     "quantity": 2,
+     "unit_price_minor": 149
+    }
+   ]
+  },
+  {
+   "id": "A-0999",
+   "placed_at": "2026-12-05T18:40:02Z",
+   "status": "delivered",
+   "currency": "EUR",
+   "delivery_fee_minor": 0,
+   "slot_id": "2026-12-06-14",
+   "lines": [
+    {
+     "product_id": "chicken",
+     "name": "Chicken Breast Fillets 500g",
+     "quantity": 2,
+     "unit_price_minor": 649
+    },
+    {
+     "product_id": "rice",
+     "name": "Basmati Rice 1kg",
+     "quantity": 1,
+     "unit_price_minor": 289
+    },
+    {
+     "product_id": "avocados",
+     "name": "Ripe Avocados, pack of 2",
+     "quantity": 1,
+     "unit_price_minor": 249
+    },
+    {
+     "product_id": "olive-oil",
+     "name": "Extra Virgin Olive Oil 500ml",
+     "quantity": 1,
+     "unit_price_minor": 749
+    },
+    {
+     "product_id": "salmon",
+     "name": "Salmon Fillets, 2 pack",
+     "quantity": 3,
+     "unit_price_minor": 799
+    },
+    {
+     "product_id": "coffee",
+     "name": "Ground Coffee 250g",
+     "quantity": 2,
+     "unit_price_minor": 479
+    }
+   ]
+  },
+  {
+   "id": "A-1000",
+   "placed_at": "2026-12-12T07:55:31.004Z",
+   "status": "substituted",
+   "currency": "EUR",
+   "delivery_fee_minor": 499,
+   "slot_id": "2026-12-13-08",
+   "lines": [
+    {
+     "product_id": "eggs",
+     "name": "Organic free-range large brown eggs, pack of 12",
+     "quantity": 1,
+     "unit_price_minor": 449
+    },
+    {
+     "product_id": "orange-juice",
+     "name": "Orange Juice 1L",
+     "quantity": 2,
+     "unit_price_minor": 259
+    },
+    {
+     "product_id": "yoghurt",
+     "name": "Greek Yoghurt 500g",
+     "quantity": 2,
+     "unit_price_minor": 259
+    }
+   ]
+  }
+ ]
+}
