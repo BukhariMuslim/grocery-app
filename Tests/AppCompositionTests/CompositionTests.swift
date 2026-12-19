@@ -81,8 +81,9 @@ struct CompositionRootTests {
     @Test("The order adapter turns the server's refusals into checkout errors")
     func orderRefusals() async throws {
         let server = FakeGroceryServer(latency: .zero)
-        let sut = RemoteOrderSubmitter(placer: RemoteOrderPlacer(client: server, baseURL: FakeGroceryServer.baseURL))
-        let slots = try await RemoteDeliverySlotLoader(client: server, baseURL: FakeGroceryServer.baseURL).slots(for: "1011 AB")
+        let api = GroceryAPIClient(client: server, baseURL: FakeGroceryServer.baseURL)
+        let sut = RemoteOrderSubmitter(placer: RemoteOrderPlacer(api: api))
+        let slots = try await RemoteDeliverySlotLoader(api: api).slots(for: "1011 AB")
         let tomorrow = try #require(slots.first { $0.isAvailable && $0.start > Date().addingTimeInterval(86_400) })
         var lots = Cart()
         try lots.add("eggs", name: "Eggs", price: Money(4.49), quantity: 20)       // more than in stock

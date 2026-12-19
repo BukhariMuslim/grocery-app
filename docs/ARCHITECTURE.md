@@ -643,10 +643,11 @@ classDiagram
         +orders(cursor)$ Endpoint
     }
     class GroceryAPIClient {
-        <<struct, internal>>
+        <<struct>>
         +client: HTTPClient
         +baseURL: URL
         +send(Endpoint) async throws LoadError (Data, HTTPURLResponse)
+        +sending(through: HTTPClient) GroceryAPIClient
     }
 
     URLSessionHTTPClient ..|> HTTPClient
@@ -662,14 +663,14 @@ classDiagram
     GroceryEndpoints --> Endpoint
 ```
 
-The adapters. Each `Remote…` class in `GroceryAPI` owns a `GroceryAPIClient`, builds an `Endpoint` from
+The adapters. Each `Remote…` class in `GroceryAPI` is given a `GroceryAPIClient`, builds an `Endpoint` from
 `GroceryEndpoints`, and maps the response DTO to a domain type. Checkout's two ports are implemented in
 `AppComposition`, by adapters that wrap a `GroceryAPI` class and translate its types.
 
 ```mermaid
 classDiagram
     class GroceryAPIClient {
-        <<struct, internal>>
+        <<struct>>
     }
     class RemoteProductLoader
     class RemoteProductSearch
@@ -744,13 +745,13 @@ classDiagram
     RemoteOrderSubmitter ..|> OrderSubmitting
     LegacyDeliveryTrackingAdapter ..|> DeliveryTracking
 
-    RemoteProductLoader *-- GroceryAPIClient
-    RemoteProductSearch *-- GroceryAPIClient
-    RemoteDeliverySlotLoader *-- GroceryAPIClient
-    RemoteOrderHistory *-- GroceryAPIClient
-    RemoteRecommendations *-- GroceryAPIClient
-    RemoteAvailability *-- GroceryAPIClient
-    RemoteOrderPlacer *-- GroceryAPIClient
+    RemoteProductLoader o-- GroceryAPIClient
+    RemoteProductSearch o-- GroceryAPIClient
+    RemoteDeliverySlotLoader o-- GroceryAPIClient
+    RemoteOrderHistory o-- GroceryAPIClient
+    RemoteRecommendations o-- GroceryAPIClient
+    RemoteAvailability o-- GroceryAPIClient
+    RemoteOrderPlacer o-- GroceryAPIClient
     RemoteOrderPlacer --> NewOrder
     RemoteOrderPlacer --> OrderRefusal
     RemoteCatalogueQuery o-- RemoteAvailability
@@ -949,7 +950,7 @@ classDiagram
     class AppServices {
         <<struct, internal>>
         +httpClient: HTTPClient
-        +baseURL: URL
+        +api: GroceryAPIClient
         +router: Router
         +analytics: AnalyticsTracking
         +tracking: DeliveryTracking?
@@ -1163,9 +1164,11 @@ should. They make good exercises.
    [DTOs.swift](../Sources/GroceryAPI/DTOs.swift), [Wire.swift](../Sources/FakeGroceryAPI/Wire.swift),
    [GroceryAPIContractTests.swift](../Tests/GroceryAPITests/GroceryAPIContractTests.swift).
 
-10. **Every `Remote…` adapter repeats the same init.** Seven classes each take `(client:baseURL:)` and build a
-    `GroceryAPIClient`. Passing a `GroceryAPIClient` in (made once by the composer) would shorten each and make the
-    base URL a single decision. [RemoteLoaders.swift](../Sources/GroceryAPI/RemoteLoaders.swift).
+10. **Done: every `Remote…` adapter repeated the same init.** Seven classes each took `(client:baseURL:)` and built
+    their own `GroceryAPIClient`. Now `GroceryAPIClient` is public, `AppServices` makes it once, and each adapter
+    takes `init(api:)`; a signed-in `UserScope` derives its token-signing copy with `api.sending(through:)`. Where the
+    API lives is one decision. [RemoteLoaders.swift](../Sources/GroceryAPI/RemoteLoaders.swift),
+    [UserScope.swift](../Sources/AppComposition/UserScope.swift).
 
 11. **Ports with no adapter in the app.** `PaymentAuthorizer`, `PaymentMethod` and `RefundablePaymentMethod` have no
     conformances; checkout uses the `PaymentChoice` enum instead. `LocalCatalogueLoader` and `FileCatalogueStore`

@@ -28,7 +28,7 @@ public final class AppComposer {
     public let imageLoader: ImageLoading
     public private(set) var userScope: UserScope?
     public var router: Router { services.router }
-    public var baseURL: URL { services.baseURL }
+    public var baseURL: URL { services.api.baseURL }
     public var httpClient: HTTPClient { services.httpClient }
 
     /// Shared with each `UserScope`, which builds the signed-in screens from them.
@@ -48,7 +48,8 @@ public final class AppComposer {
          analytics: AnalyticsTracking = NoAnalytics(), flags: FeatureFlags = FeatureFlags(),
          isDebug: Bool = AppComposer.buildIsDebug, preferences: Preferences? = nil, locale: Locale = .current,
          now: @escaping @Sendable () -> Date = Date.init) {
-        services = AppServices(httpClient: httpClient, baseURL: baseURL, router: Router(), analytics: analytics,
+        services = AppServices(httpClient: httpClient, api: GroceryAPIClient(client: httpClient, baseURL: baseURL),
+                               router: Router(), analytics: analytics,
                                tracking: flags.isEnabled(.deliveryTracking) ? tracking : nil,
                                preferences: preferences, locale: locale, now: now)
         self.makeCartStore = makeCartStore
@@ -113,7 +114,7 @@ public final class AppComposer {
     public func signIn(_ user: User) {
         try? tokenStore?.save(user.token, account: user.id.rawValue)
         let recommendations: RecommendationLoading = flags.isEnabled(.cartRecommendations)
-            ? RemoteRecommendations(client: httpClient, baseURL: baseURL)
+            ? RemoteRecommendations(api: services.api)
             : NoRecommendations()
         userScope = UserScope(user: user, services: services, cartStore: makeCartStore(user.id),
                               orderStore: makeOrderStore(user.id), recommendations: recommendations)
@@ -132,7 +133,7 @@ public final class AppComposer {
 
     /// Network first, cached copy when offline, timed in Debug. Nothing outside here knows.
     public func makeProductLoader() -> ProductLoader {
-        let remote = RemoteProductLoader(client: httpClient, baseURL: baseURL)
+        let remote = RemoteProductLoader(api: services.api)
         let loader = FallbackProductLoader(primary: CachingProductLoader(decoratee: remote, cache: productCache),
                                            fallback: LocalProductLoader(cache: productCache))
         return isDebug ? LoggingProductLoader(decoratee: loader) : loader
@@ -140,7 +141,7 @@ public final class AppComposer {
 
     public func makeSearchModel() -> SearchModel {
         let router = self.router
-        return SearchModel(search: TrackedProductSearch(decoratee: RemoteProductSearch(client: httpClient, baseURL: baseURL),
+        return SearchModel(search: TrackedProductSearch(decoratee: RemoteProductSearch(api: services.api),
                                                         analytics: services.analytics),
                            locale: services.locale,
                            actions: .init(selectProduct: { router.show(.product($0)) }),
