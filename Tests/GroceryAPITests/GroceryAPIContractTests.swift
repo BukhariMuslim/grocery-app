@@ -53,7 +53,7 @@ struct GroceryAPIContractTests {
 
     @Test("Availability gives current stock and price, and leaves out products it doesn't know")
     func availability() async throws {
-        let stock = try await RemoteAvailability(client: server, baseURL: baseURL).availability(of: ["eggs", "milk", "unicorn"])
+        let stock = try await RemoteAvailability(api: api).availability(of: ["eggs", "milk", "unicorn"])
         #expect(Set(stock.keys) == ["eggs", "milk"])
         #expect(stock["eggs"]?.stock == 2)
         #expect(stock["eggs"]?.price == Money(4.49))
@@ -64,7 +64,7 @@ struct GroceryAPIContractTests {
     func recommendations() async throws {
         var cart = Cart()
         try cart.add("eggs", name: "Eggs", price: Money(4.49))
-        let picks = try await RemoteRecommendations(client: server, baseURL: baseURL).recommendations(for: cart)
+        let picks = try await RemoteRecommendations(api: api).recommendations(for: cart)
         #expect(picks.count == 3)
         #expect(!picks.contains { $0.id == "eggs" })
         #expect(picks.allSatisfy { $0.isInStock && $0.wasPrice != nil })
