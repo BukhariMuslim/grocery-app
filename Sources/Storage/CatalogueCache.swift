@@ -11,6 +11,9 @@ public enum CataloguePolicy {
     }
 }
 
+// Course example: `AppComposer` doesn't build `LocalCatalogueLoader` or `FileCatalogueStore` yet. Products are
+// cached one at a time by `CachingProductLoader`; a whole-catalogue cache waits for offline search.
+
 /// Answers "is there a fresh catalogue?" without side effects. Clearing is separate and explicit.
 public final class LocalCatalogueLoader: Sendable {
     private let store: CatalogueStore

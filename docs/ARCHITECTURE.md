@@ -1170,12 +1170,15 @@ should. They make good exercises.
     API lives is one decision. [RemoteLoaders.swift](../Sources/GroceryAPI/RemoteLoaders.swift),
     [UserScope.swift](../Sources/AppComposition/UserScope.swift).
 
-11. **Ports with no adapter in the app.** `PaymentAuthorizer`, `PaymentMethod` and `RefundablePaymentMethod` have no
-    conformances; checkout uses the `PaymentChoice` enum instead. `LocalCatalogueLoader` and `FileCatalogueStore`
-    are tested but `AppComposer` never builds them. Either wire them in (a cached catalogue for offline search, a
-    payment step) or note them as teaching examples so readers don't hunt for the caller.
-    [Payment.swift](../Sources/Checkout/Payment.swift), [CatalogueCache.swift](../Sources/Storage/CatalogueCache.swift).
+11. **Kept on purpose: ports and stores with no caller in the app.** `PaymentAuthorizer`, `PaymentMethod` and
+    `RefundablePaymentMethod` have no conformers (checkout records a `PaymentChoice` instead), and `AppComposer`
+    never builds `LocalCatalogueLoader` or `FileCatalogueStore`. They stay as course examples: the course quotes
+    them to teach dependency inversion, substitution and cache policy, and wiring them in would mean building a
+    payment step and offline search that nobody has asked for. A comment at each says so, so readers don't hunt
+    for the caller. [Payment.swift](../Sources/Checkout/Payment.swift),
+    [CatalogueCache.swift](../Sources/Storage/CatalogueCache.swift).
 
-12. **`RetryingHTTPClient` is never used.** It's built and tested in `HTTP`, but neither `live()` nor `UserScope`
-    wraps a client with it. Order submission already sends an `Idempotency-Key`, so it is safe to add.
+12. **Done: `RetryingHTTPClient` was never used.** `live()` now wraps the app's client with it, so search,
+    products, slots, orders and thumbnails retry a 5xx or a dropped connection with backoff. It only retries GETs
+    and requests carrying an `Idempotency-Key`, which placing an order sends, so no order is placed twice.
     [Decorators.swift](../Sources/HTTP/Decorators.swift), [AppComposer.swift](../Sources/AppComposition/AppComposer.swift).
